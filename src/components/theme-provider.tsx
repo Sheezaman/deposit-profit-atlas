@@ -19,7 +19,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const next = theme === "dark" ? "light" : "dark";
     document.documentElement.classList.toggle("light", next === "light");
     document.documentElement.classList.toggle("dark", next === "dark");
-    document.cookie = `synthicatorx-theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+    document.cookie = `synthicatorx-theme=${next}; Path=/; Max-Age=31536000; ${location.protocol === "https:" ? "SameSite=None; Secure" : "SameSite=Lax"}`;
     setTheme(next);
   };
   return <ThemeContext.Provider value={{ theme, toggle }}>{children}</ThemeContext.Provider>;
