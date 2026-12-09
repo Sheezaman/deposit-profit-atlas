@@ -4,6 +4,7 @@ import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-provider";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -36,7 +37,8 @@ function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4" style={{ background: "var(--hero)" }}>
+    <div className="relative flex min-h-screen items-center justify-center px-4 py-20" style={{ background: "var(--hero)" }}>
+      <div className="absolute right-4 top-4"><ThemeToggle /></div>
       <div className="w-full max-w-sm rounded-2xl border bg-card p-8 text-center shadow-lg">
         <img src={logo.url} alt="SynthicatorX Algo logo" className="mx-auto mb-4 h-16 w-16 rounded-2xl" />
         <h1 className="text-2xl font-bold text-card-foreground">SynthicatorX Algo</h1>

@@ -30,5 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Decisions
+- ThemeProvider owns the app-wide dark/light appearance via root CSS classes and a preference cookie; keep both palettes royal blue and use semantic colour tokens so all screens follow the selection.
 - Client records live in the Lovable Cloud `clients` table, scoped per user via RLS on user_id — client data is private.
 - Dashboard sits under `_authenticated/` (client-only gate); `/` redirects to `/dashboard`, sign-in at `/auth` with Google.

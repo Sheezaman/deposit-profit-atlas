@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search } from "lucide-react";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
+import { ThemeToggle } from "@/components/theme-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -157,7 +158,7 @@ function Index() {
   return (
     <div className="min-h-screen bg-background">
       <header className="px-4 pb-20 pt-8 text-sidebar-foreground sm:px-8" style={{ background: "var(--hero)" }}>
-        <div className="mx-auto flex max-w-7xl items-start justify-between gap-4">
+        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 sm:flex-row">
           <div className="flex min-w-0 items-center gap-3">
             <img src={logo.url} alt="SynthicatorX Algo logo" className="h-12 w-12 shrink-0 rounded-xl" />
             <div className="min-w-0">
@@ -165,7 +166,10 @@ function Index() {
               <p className="text-sm uppercase tracking-widest text-sidebar-primary">Client Dashboard</p>
             </div>
           </div>
-          <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <ThemeToggle />
+            <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
+          </div>
         </div>
       </header>
       <main className="mx-auto -mt-14 max-w-7xl space-y-6 px-4 pb-12 sm:px-8">
