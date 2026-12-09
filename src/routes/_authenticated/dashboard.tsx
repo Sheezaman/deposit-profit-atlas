@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search } from "lucide-react";
+import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -16,9 +17,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Client Dashboard" },
+      { title: "SynthicatorX Algo" },
       { name: "description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
-      { property: "og:title", content: "Client Dashboard" },
+      { property: "og:title", content: "SynthicatorX Algo" },
       { property: "og:description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -157,9 +158,12 @@ function Index() {
     <div className="min-h-screen bg-background">
       <header className="px-4 pb-20 pt-8 text-sidebar-foreground sm:px-8" style={{ background: "var(--hero)" }}>
         <div className="mx-auto flex max-w-7xl items-start justify-between gap-4">
-          <div>
-          <p className="text-sm uppercase tracking-widest text-sidebar-primary">Client Management</p>
-          <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Client Dashboard</h1>
+          <div className="flex min-w-0 items-center gap-3">
+            <img src={logo.url} alt="SynthicatorX Algo logo" className="h-12 w-12 shrink-0 rounded-xl" />
+            <div className="min-w-0">
+              <h1 className="truncate text-2xl font-bold sm:text-4xl">SynthicatorX Algo</h1>
+              <p className="text-sm uppercase tracking-widest text-sidebar-primary">Client Dashboard</p>
+            </div>
           </div>
           <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
         </div>
