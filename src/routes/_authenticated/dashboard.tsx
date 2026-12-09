@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
-import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search, Eye } from "lucide-react";
+import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
 import { vpsStatus, localDate } from "@/lib/vps-status";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -20,9 +20,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "SynthicatorX Algo" },
-      { name: "description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
+      { name: "description", content: "Overview of clients, deposits and VPS dues." },
       { property: "og:title", content: "SynthicatorX Algo" },
-      { property: "og:description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
+      { property: "og:description", content: "Overview of clients, deposits and VPS dues." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -34,8 +34,8 @@ type Client = {
   id: string; name: string; account: string; whatsapp: string; email: string; broker: string;
   joined: string; agreement: string; initialDeposit: number; additionalDeposit: number;
   accountStatus: string; algoFeePaid: string; lastPayment: string; nextVps: string; vpsCharge: number;
-  profitPeriod: string; profitSharePct: number; profitSettlement: string; profitShareAmount: number;
-  referredThrough: string; referralPct: number; referralAmount: number; cancellation: string;
+  profitPeriod: string; profitSharePct: number; profitSettlement: string;
+  referredThrough: string; referralPct: number; cancellation: string;
 };
 
 type Row = Tables<"clients">;
@@ -44,19 +44,18 @@ const fromRow = (r: Row): Client => ({
   joined: r.joined ?? "", agreement: r.agreement, initialDeposit: Number(r.initial_deposit), additionalDeposit: Number(r.additional_deposit),
   accountStatus: r.account_status, algoFeePaid: r.algo_fee_paid, lastPayment: r.last_payment ?? "", nextVps: r.next_vps ?? "",
   vpsCharge: Number(r.vps_charge), profitPeriod: r.profit_period, profitSharePct: Number(r.profit_share_pct),
-  profitSettlement: r.profit_settlement ?? "", profitShareAmount: Number(r.profit_share_amount), referredThrough: r.referred_through,
-  referralPct: Number(r.referral_pct), referralAmount: Number(r.referral_amount), cancellation: r.cancellation ?? "",
+  profitSettlement: r.profit_settlement ?? "", referredThrough: r.referred_through,
+  referralPct: Number(r.referral_pct), cancellation: r.cancellation ?? "",
 });
 const toRow = (c: Client) => ({
   name: c.name, account: c.account, whatsapp: c.whatsapp, email: c.email, broker: c.broker, joined: c.joined || null,
   agreement: c.agreement, initial_deposit: c.initialDeposit, additional_deposit: c.additionalDeposit, account_status: c.accountStatus,
   algo_fee_paid: c.algoFeePaid, last_payment: c.lastPayment || null, next_vps: c.nextVps || null, vps_charge: c.vpsCharge,
   profit_period: c.profitPeriod, profit_share_pct: c.profitSharePct, profit_settlement: c.profitSettlement || null,
-  profit_share_amount: c.profitShareAmount, referred_through: c.referredThrough, referral_pct: c.referralPct,
-  referral_amount: c.referralAmount, cancellation: c.cancellation || null,
+  referred_through: c.referredThrough, referral_pct: c.referralPct, cancellation: c.cancellation || null,
 });
 
-const blank: Client = { id: "", name: "", account: "", whatsapp: "", email: "", broker: "", joined: "", agreement: "Pending", initialDeposit: 0, additionalDeposit: 0, accountStatus: "Active", algoFeePaid: "No", lastPayment: "", nextVps: "", vpsCharge: 0, profitPeriod: "Monthly", profitSharePct: 0, profitSettlement: "", profitShareAmount: 0, referredThrough: "", referralPct: 0, referralAmount: 0, cancellation: "" };
+const blank: Client = { id: "", name: "", account: "", whatsapp: "", email: "", broker: "", joined: "", agreement: "Pending", initialDeposit: 0, additionalDeposit: 0, accountStatus: "Active", algoFeePaid: "No", lastPayment: "", nextVps: "", vpsCharge: 0, profitPeriod: "Monthly", profitSharePct: 0, profitSettlement: "", referredThrough: "", referralPct: 0, cancellation: "" };
 
 const money = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const total = (c: Client) => c.initialDeposit + c.additionalDeposit;
@@ -84,10 +83,8 @@ const fields: Field[] = [
   { key: "profitPeriod", label: "Profit Period", options: ["Weekly", "Monthly", "Quarterly", "Yearly"] },
   { key: "profitSharePct", label: "Profit Share %", type: "number" },
   { key: "profitSettlement", label: "Profit Settlement Date", type: "date" },
-  { key: "profitShareAmount", label: "Profit Share Amount Payable", type: "number" },
   { key: "referredThrough", label: "Referred Through" },
   { key: "referralPct", label: "Referral Commission %", type: "number" },
-  { key: "referralAmount", label: "Referral Commission Amount Payable", type: "number" },
   { key: "cancellation", label: "Cancellation Date", type: "date" },
 ];
 
@@ -143,8 +140,7 @@ function Index() {
       active: active.length,
       deposit: clients.reduce((s, c) => s + total(c), 0),
       vps: active.reduce((s, c) => s + c.vpsCharge, 0),
-      profit: clients.reduce((s, c) => s + c.profitShareAmount, 0),
-      referral: clients.reduce((s, c) => s + c.referralAmount, 0),
+
     };
   }, [clients]);
 
@@ -161,8 +157,7 @@ function Index() {
     { label: "Active Accounts", value: String(stats.active), icon: UserCheck },
     { label: "Total Deposit", value: money(stats.deposit), icon: Wallet },
     { label: "Monthly VPS Charges", value: money(stats.vps), icon: CalendarClock },
-    { label: "Profit Share Payable", value: money(stats.profit), icon: HandCoins },
-    { label: "Referral Commission Payable", value: money(stats.referral), icon: Share2 },
+
   ];
 
   return (
@@ -184,7 +179,7 @@ function Index() {
         </div>
       </header>
       <main className="mx-auto -mt-14 max-w-7xl space-y-6 px-4 pb-12 sm:px-8">
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">
               <Icon className="h-5 w-5 text-primary" />
@@ -241,7 +236,7 @@ function Index() {
                 </TableRow>
               ))}
               {shown.length === 0 && (
-                <TableRow><TableCell colSpan={25} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : "No clients yet — add your first client"}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : "No clients yet — add your first client"}</TableCell></TableRow>
               )}
             </TableBody>
           </Table>
@@ -315,12 +310,10 @@ function Index() {
                   { label: "Profit Period", value: dash(viewing.profitPeriod) },
                   { label: "Profit Share %", value: `${viewing.profitSharePct}%` },
                   { label: "Profit Settlement Date", value: fmtDate(viewing.profitSettlement) },
-                  { label: "Profit Share Amount Payable", value: money(viewing.profitShareAmount) },
                 ]} />
                 <Section title="Referral" items={[
                   { label: "Referred Through", value: dash(viewing.referredThrough) },
                   { label: "Referral Commission %", value: `${viewing.referralPct}%` },
-                  { label: "Referral Commission Amount Payable", value: money(viewing.referralAmount) },
                 ]} />
               </div>
               <DialogFooter>
