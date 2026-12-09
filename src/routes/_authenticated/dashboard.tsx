@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -107,7 +107,7 @@ function Index() {
         : await supabase.from("clients").insert(toRow(c));
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); setEditing(null); toast.success("Client saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); setEditing(null); toast.success("Client saved"); },
     onError: () => toast.error("Couldn't save the client"),
   });
   const delMut = useMutation({
@@ -115,7 +115,7 @@ function Index() {
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["clients"] }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); },
     onError: () => toast.error("Couldn't delete the client"),
   });
   const signOut = async () => {
@@ -166,7 +166,8 @@ function Index() {
               <p className="text-sm uppercase tracking-widest text-sidebar-primary">Client Dashboard</p>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button asChild variant="secondary" size="sm"><Link to="/vps-management">VPS Management</Link></Button>
             <ThemeToggle />
             <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
           </div>
