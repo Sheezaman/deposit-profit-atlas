@@ -1,0 +1,258 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useMemo, useState, type ReactNode } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
+import type { Tables } from "@/integrations/supabase/types";
+import { toast } from "sonner";
+import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export const Route = createFileRoute("/_authenticated/dashboard")({
+  head: () => ({
+    meta: [
+      { title: "Client Dashboard" },
+      { name: "description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
+      { property: "og:title", content: "Client Dashboard" },
+      { property: "og:description", content: "Overview of clients, deposits, VPS dues, profit share and referrals." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Index,
+});
+
+type Client = {
+  id: string; name: string; account: string; whatsapp: string; email: string; broker: string;
+  joined: string; agreement: string; initialDeposit: number; additionalDeposit: number;
+  accountStatus: string; algoFeePaid: string; lastPayment: string; nextVps: string; vpsCharge: number;
+  profitPeriod: string; profitSharePct: number; profitSettlement: string; profitShareAmount: number;
+  referredThrough: string; referralPct: number; referralAmount: number; cancellation: string;
+};
+
+type Row = Tables<"clients">;
+const fromRow = (r: Row): Client => ({
+  id: r.id, name: r.name, account: r.account, whatsapp: r.whatsapp, email: r.email, broker: r.broker,
+  joined: r.joined ?? "", agreement: r.agreement, initialDeposit: Number(r.initial_deposit), additionalDeposit: Number(r.additional_deposit),
+  accountStatus: r.account_status, algoFeePaid: r.algo_fee_paid, lastPayment: r.last_payment ?? "", nextVps: r.next_vps ?? "",
+  vpsCharge: Number(r.vps_charge), profitPeriod: r.profit_period, profitSharePct: Number(r.profit_share_pct),
+  profitSettlement: r.profit_settlement ?? "", profitShareAmount: Number(r.profit_share_amount), referredThrough: r.referred_through,
+  referralPct: Number(r.referral_pct), referralAmount: Number(r.referral_amount), cancellation: r.cancellation ?? "",
+});
+const toRow = (c: Client) => ({
+  name: c.name, account: c.account, whatsapp: c.whatsapp, email: c.email, broker: c.broker, joined: c.joined || null,
+  agreement: c.agreement, initial_deposit: c.initialDeposit, additional_deposit: c.additionalDeposit, account_status: c.accountStatus,
+  algo_fee_paid: c.algoFeePaid, last_payment: c.lastPayment || null, next_vps: c.nextVps || null, vps_charge: c.vpsCharge,
+  profit_period: c.profitPeriod, profit_share_pct: c.profitSharePct, profit_settlement: c.profitSettlement || null,
+  profit_share_amount: c.profitShareAmount, referred_through: c.referredThrough, referral_pct: c.referralPct,
+  referral_amount: c.referralAmount, cancellation: c.cancellation || null,
+});
+
+const blank: Client = { id: "", name: "", account: "", whatsapp: "", email: "", broker: "", joined: "", agreement: "Pending", initialDeposit: 0, additionalDeposit: 0, accountStatus: "Active", algoFeePaid: "No", lastPayment: "", nextVps: "", vpsCharge: 0, profitPeriod: "Monthly", profitSharePct: 0, profitSettlement: "", profitShareAmount: 0, referredThrough: "", referralPct: 0, referralAmount: 0, cancellation: "" };
+
+const money = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+const total = (c: Client) => c.initialDeposit + c.additionalDeposit;
+
+type Field = { key: keyof Client; label: string; type?: "number" | "date"; options?: string[] };
+const fields: Field[] = [
+  { key: "name", label: "Client Name" }, { key: "account", label: "Trading Account Number" },
+  { key: "whatsapp", label: "WhatsApp Number" }, { key: "email", label: "Email" },
+  { key: "broker", label: "Broker" }, { key: "joined", label: "Joined Date", type: "date" },
+  { key: "agreement", label: "Agreement Status", options: ["Signed", "Pending", "Not Sent"] },
+  { key: "initialDeposit", label: "Initial Deposit", type: "number" },
+  { key: "additionalDeposit", label: "Additional Deposit", type: "number" },
+  { key: "accountStatus", label: "Account Status", options: ["Active", "Inactive", "Cancelled"] },
+  { key: "algoFeePaid", label: "Algo Fee Paid", options: ["Yes", "No"] },
+  { key: "lastPayment", label: "Last Payment Date", type: "date" },
+  { key: "nextVps", label: "Next VPS Due Date", type: "date" },
+  { key: "vpsCharge", label: "VPS Charge", type: "number" },
+  { key: "profitPeriod", label: "Profit Period", options: ["Weekly", "Monthly", "Quarterly", "Yearly"] },
+  { key: "profitSharePct", label: "Profit Share %", type: "number" },
+  { key: "profitSettlement", label: "Profit Settlement Date", type: "date" },
+  { key: "profitShareAmount", label: "Profit Share Amount Payable", type: "number" },
+  { key: "referredThrough", label: "Referred Through" },
+  { key: "referralPct", label: "Referral Commission %", type: "number" },
+  { key: "referralAmount", label: "Referral Commission Amount Payable", type: "number" },
+  { key: "cancellation", label: "Cancellation Date", type: "date" },
+];
+
+function statusVariant(s: string): "default" | "secondary" | "destructive" | "outline" {
+  if (s === "Active" || s === "Signed" || s === "Yes") return "default";
+  if (s === "Cancelled" || s === "No") return "destructive";
+  return "secondary";
+}
+
+function Index() {
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { data: clients = [], isLoading } = useQuery({
+    queryKey: ["clients"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("clients").select("*").order("created_at");
+      if (error) throw error;
+      return data.map(fromRow);
+    },
+  });
+  const saveMut = useMutation({
+    mutationFn: async (c: Client) => {
+      const { error } = c.id
+        ? await supabase.from("clients").update(toRow(c)).eq("id", c.id)
+        : await supabase.from("clients").insert(toRow(c));
+      if (error) throw error;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); setEditing(null); toast.success("Client saved"); },
+    onError: () => toast.error("Couldn't save the client"),
+  });
+  const delMut = useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.from("clients").delete().eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["clients"] }),
+    onError: () => toast.error("Couldn't delete the client"),
+  });
+  const signOut = async () => {
+    await qc.cancelQueries(); qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: "/auth", replace: true });
+  };
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<Client | null>(null);
+
+  const stats = useMemo(() => {
+    const active = clients.filter((c) => c.accountStatus === "Active");
+    return {
+      count: clients.length,
+      active: active.length,
+      deposit: clients.reduce((s, c) => s + total(c), 0),
+      vps: active.reduce((s, c) => s + c.vpsCharge, 0),
+      profit: clients.reduce((s, c) => s + c.profitShareAmount, 0),
+      referral: clients.reduce((s, c) => s + c.referralAmount, 0),
+    };
+  }, [clients]);
+
+  const shown = clients.filter((c) =>
+    [c.name, c.account, c.email, c.broker, c.whatsapp].join(" ").toLowerCase().includes(query.toLowerCase()),
+  );
+
+  const save = () => {
+    if (editing) saveMut.mutate(editing);
+  };
+
+  const cards = [
+    { label: "Total Clients", value: String(stats.count), icon: Users },
+    { label: "Active Accounts", value: String(stats.active), icon: UserCheck },
+    { label: "Total Deposit", value: money(stats.deposit), icon: Wallet },
+    { label: "Monthly VPS Charges", value: money(stats.vps), icon: CalendarClock },
+    { label: "Profit Share Payable", value: money(stats.profit), icon: HandCoins },
+    { label: "Referral Commission Payable", value: money(stats.referral), icon: Share2 },
+  ];
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="px-4 pb-20 pt-8 text-sidebar-foreground sm:px-8" style={{ background: "var(--hero)" }}>
+        <div className="mx-auto flex max-w-7xl items-start justify-between gap-4">
+          <div>
+          <p className="text-sm uppercase tracking-widest text-sidebar-primary">Client Management</p>
+          <h1 className="mt-1 text-3xl font-bold sm:text-4xl">Client Dashboard</h1>
+          </div>
+          <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
+        </div>
+      </header>
+      <main className="mx-auto -mt-14 max-w-7xl space-y-6 px-4 pb-12 sm:px-8">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+          {cards.map(({ label, value, icon: Icon }) => (
+            <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">
+              <Icon className="h-5 w-5 text-primary" />
+              <p className="mt-3 text-xs text-muted-foreground">{label}</p>
+              <p className="mt-1 truncate text-xl font-bold text-card-foreground">{value}</p>
+            </div>
+          ))}
+        </section>
+
+        <section className="rounded-xl border bg-card shadow-sm">
+          <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="text-lg font-semibold">Clients</h2>
+            <div className="flex gap-2">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input className="pl-8" placeholder="Search clients" value={query} onChange={(e) => setQuery(e.target.value)} />
+              </div>
+              <Button onClick={() => setEditing({ ...blank })}><Plus className="h-4 w-4" />Add Client</Button>
+            </div>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>No.</TableHead>
+                {fields.slice(0, 9).map((f) => <TableHead key={f.key} className="whitespace-nowrap">{f.label}</TableHead>)}
+                <TableHead className="whitespace-nowrap">Total Deposit</TableHead>
+                {fields.slice(9).map((f) => <TableHead key={f.key} className="whitespace-nowrap">{f.label}</TableHead>)}
+                <TableHead className="sticky right-0 bg-card">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {shown.map((c, i) => (
+                <TableRow key={c.id}>
+                  <TableCell>{i + 1}</TableCell>
+                  {fields.slice(0, 9).map((f) => <Cell key={f.key} f={f} c={c} />)}
+                  <TableCell className="whitespace-nowrap font-semibold">{money(total(c))}</TableCell>
+                  {fields.slice(9).map((f) => <Cell key={f.key} f={f} c={c} />)}
+                  <TableCell className="sticky right-0 bg-card">
+                    <div className="flex gap-1">
+                      <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => setEditing({ ...c })}><Pencil className="h-4 w-4" /></Button>
+                      <Button size="icon" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => confirm(`Delete ${c.name}?`) && delMut.mutate(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+              {shown.length === 0 && (
+                <TableRow><TableCell colSpan={25} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : "No clients yet — add your first client"}</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </section>
+      </main>
+
+      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader><DialogTitle>{editing?.id ? "Edit Client" : "Add Client"}</DialogTitle></DialogHeader>
+          {editing && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {fields.map((f) => (
+                <div key={f.key} className="space-y-1">
+                  <Label htmlFor={f.key}>{f.label}</Label>
+                  {f.options ? (
+                    <select id={f.key} className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={String(editing[f.key])} onChange={(e) => setEditing({ ...editing, [f.key]: e.target.value })}>
+                      {f.options.map((o) => <option key={o}>{o}</option>)}
+                    </select>
+                  ) : (
+                    <Input id={f.key} type={f.type ?? "text"} value={String(editing[f.key])} onChange={(e) => setEditing({ ...editing, [f.key]: f.type === "number" ? Number(e.target.value) : e.target.value })} />
+                  )}
+                </div>
+              ))}
+              <p className="text-sm text-muted-foreground sm:col-span-2">Total Deposit: <span className="font-semibold text-foreground">{money(total(editing))}</span></p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button>
+            <Button onClick={save} disabled={!editing?.name || saveMut.isPending}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function Cell({ f, c }: { f: Field; c: Client }) {
+  const v = c[f.key];
+  let content: ReactNode = v === "" ? "—" : String(v);
+  if (f.options && (f.key === "agreement" || f.key === "accountStatus" || f.key === "algoFeePaid")) content = <Badge variant={statusVariant(String(v))}>{String(v)}</Badge>;
+  else if (f.type === "number") content = f.key.endsWith("Pct") ? `${v}%` : money(Number(v));
+  return <TableCell className="whitespace-nowrap">{content}</TableCell>;
+}

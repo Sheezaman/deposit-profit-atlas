@@ -28,3 +28,7 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Decisions
+- Client records live in the Lovable Cloud `clients` table, scoped per user via RLS on user_id — client data is private.
+- Dashboard sits under `_authenticated/` (client-only gate); `/` redirects to `/dashboard`, sign-in at `/auth` with Google.
