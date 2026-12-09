@@ -5,14 +5,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
-import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search } from "lucide-react";
+import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, HandCoins, Share2, Search, Eye } from "lucide-react";
+import { vpsStatus, localDate } from "@/lib/vps-status";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -59,6 +60,13 @@ const blank: Client = { id: "", name: "", account: "", whatsapp: "", email: "", 
 
 const money = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const total = (c: Client) => c.initialDeposit + c.additionalDeposit;
+const dash = (s: string) => s || "—";
+const waLink = (n: string) => `https://wa.me/${n.replace(/\D/g, "")}`;
+const fmtDate = (s: string) => {
+  if (!s) return "—";
+  const d = new Date(`${s}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+};
 
 type Field = { key: keyof Client; label: string; type?: "number" | "date"; options?: string[] };
 const fields: Field[] = [
@@ -125,6 +133,8 @@ function Index() {
   };
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
+  const [viewing, setViewing] = useState<Client | null>(null);
+  const vps = viewing ? vpsStatus(viewing.lastPayment, viewing.nextVps, localDate(new Date())) : "Pending";
 
   const stats = useMemo(() => {
     const active = clients.filter((c) => c.accountStatus === "Active");
@@ -186,7 +196,10 @@ function Index() {
 
         <section className="rounded-xl border bg-card shadow-sm">
           <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-semibold">Clients</h2>
+            <div>
+              <h2 className="text-lg font-semibold">Clients</h2>
+              <p className="text-xs text-muted-foreground">Click a client row to see every detail</p>
+            </div>
             <div className="flex gap-2">
               <div className="relative flex-1 sm:w-64">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -207,13 +220,20 @@ function Index() {
             </TableHeader>
             <TableBody>
               {shown.map((c, i) => (
-                <TableRow key={c.id}>
+                <TableRow
+                  key={c.id}
+                  className="cursor-pointer hover:bg-muted/50"
+                  tabIndex={0}
+                  onClick={() => setViewing(c)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setViewing(c); } }}
+                >
                   <TableCell>{i + 1}</TableCell>
                   {fields.slice(0, 9).map((f) => <Cell key={f.key} f={f} c={c} />)}
                   <TableCell className="whitespace-nowrap font-semibold">{money(total(c))}</TableCell>
                   {fields.slice(9).map((f) => <Cell key={f.key} f={f} c={c} />)}
                   <TableCell className="sticky right-0 bg-card">
-                    <div className="flex gap-1">
+                    <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
+                      <Button size="icon" variant="ghost" aria-label={`View ${c.name}`} onClick={() => setViewing(c)}><Eye className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => setEditing({ ...c })}><Pencil className="h-4 w-4" /></Button>
                       <Button size="icon" variant="ghost" aria-label={`Delete ${c.name}`} onClick={() => confirm(`Delete ${c.name}?`) && delMut.mutate(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                     </div>
@@ -254,6 +274,85 @@ function Index() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+          {viewing && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="pr-8">{viewing.name || "Unnamed client"}</DialogTitle>
+                <DialogDescription>
+                  Trading account {viewing.account || "—"} · joined {fmtDate(viewing.joined)}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <Section title="Contact" items={[
+                  { label: "Client Name", value: dash(viewing.name) },
+                  { label: "Trading Account Number", value: dash(viewing.account) },
+                  { label: "WhatsApp Number", value: viewing.whatsapp ? <a className="underline hover:text-primary" href={waLink(viewing.whatsapp)} target="_blank" rel="noreferrer">{viewing.whatsapp}</a> : "—" },
+                  { label: "Email", value: viewing.email ? <a className="underline hover:text-primary" href={`mailto:${viewing.email}`}>{viewing.email}</a> : "—" },
+                  { label: "Broker", value: dash(viewing.broker) },
+                  { label: "Joined Date", value: fmtDate(viewing.joined) },
+                ]} />
+                <Section title="Status" items={[
+                  { label: "Agreement Status", value: <Badge variant={statusVariant(viewing.agreement)}>{viewing.agreement}</Badge> },
+                  { label: "Account Status", value: <Badge variant={statusVariant(viewing.accountStatus)}>{viewing.accountStatus}</Badge> },
+                  { label: "VPS Status", value: <Badge variant={vpsVariant(vps)}>{vps}</Badge> },
+                  { label: "Cancellation Date", value: fmtDate(viewing.cancellation) },
+                ]} />
+                <Section title="Deposits" items={[
+                  { label: "Initial Deposit", value: money(viewing.initialDeposit) },
+                  { label: "Additional Deposit", value: money(viewing.additionalDeposit) },
+                  { label: "Total Deposit", value: <span className="text-base font-bold text-primary">{money(total(viewing))}</span> },
+                ]} />
+                <Section title="Algo & VPS" items={[
+                  { label: "Algo Fee Paid", value: <Badge variant={statusVariant(viewing.algoFeePaid)}>{viewing.algoFeePaid}</Badge> },
+                  { label: "Last Payment Date", value: fmtDate(viewing.lastPayment) },
+                  { label: "Next VPS Due Date", value: fmtDate(viewing.nextVps) },
+                  { label: "VPS Charge", value: money(viewing.vpsCharge) },
+                ]} />
+                <Section title="Profit Share" items={[
+                  { label: "Profit Period", value: dash(viewing.profitPeriod) },
+                  { label: "Profit Share %", value: `${viewing.profitSharePct}%` },
+                  { label: "Profit Settlement Date", value: fmtDate(viewing.profitSettlement) },
+                  { label: "Profit Share Amount Payable", value: money(viewing.profitShareAmount) },
+                ]} />
+                <Section title="Referral" items={[
+                  { label: "Referred Through", value: dash(viewing.referredThrough) },
+                  { label: "Referral Commission %", value: `${viewing.referralPct}%` },
+                  { label: "Referral Commission Amount Payable", value: money(viewing.referralAmount) },
+                ]} />
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setViewing(null)}>Close</Button>
+                <Button onClick={() => { setEditing({ ...viewing }); setViewing(null); }}><Pencil className="h-4 w-4" />Edit</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function vpsVariant(s: string): "default" | "secondary" | "destructive" {
+  if (s === "Paid") return "default";
+  if (s === "Overdue") return "destructive";
+  return "secondary";
+}
+
+function Section({ title, items }: { title: string; items: { label: string; value: ReactNode }[] }) {
+  return (
+    <div className="rounded-lg border bg-muted/20 p-4">
+      <h3 className="text-xs font-semibold uppercase tracking-wider text-sidebar-primary">{title}</h3>
+      <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+        {items.map((it) => (
+          <div key={it.label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{it.label}</dt>
+            <dd className="break-words text-sm font-medium text-foreground">{it.value}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }
