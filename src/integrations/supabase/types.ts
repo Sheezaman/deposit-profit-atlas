@@ -99,6 +99,87 @@ export type Database = {
         }
         Relationships: []
       }
+      deposits: {
+        Row: {
+          amount: number
+          client_id: string
+          created_at: string
+          deposit_date: string
+          id: string
+          kind: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          client_id: string
+          created_at?: string
+          deposit_date: string
+          id?: string
+          kind: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          client_id?: string
+          created_at?: string
+          deposit_date?: string
+          id?: string
+          kind?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "deposits_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vps_payments: {
+        Row: {
+          amount: number
+          client_id: string
+          coverage_end: string
+          coverage_start: string
+          created_at: string
+          id: string
+          paid_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          client_id: string
+          coverage_end: string
+          coverage_start: string
+          created_at?: string
+          id?: string
+          paid_on: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          client_id?: string
+          coverage_end?: string
+          coverage_start?: string
+          created_at?: string
+          id?: string
+          paid_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vps_payments_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never

@@ -1,0 +1,16 @@
+DROP POLICY "own deposits select" ON public.deposits;
+DROP POLICY "own deposits insert" ON public.deposits;
+DROP POLICY "own deposits update" ON public.deposits;
+DROP POLICY "own deposits delete" ON public.deposits;
+CREATE POLICY "own deposits select" ON public.deposits FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
+CREATE POLICY "own deposits insert" ON public.deposits FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id AND client_id IN (SELECT c.id FROM public.clients c WHERE c.user_id = (select auth.uid())));
+CREATE POLICY "own deposits update" ON public.deposits FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
+CREATE POLICY "own deposits delete" ON public.deposits FOR DELETE TO authenticated USING ((select auth.uid()) = user_id);
+DROP POLICY "own vps payments select" ON public.vps_payments;
+DROP POLICY "own vps payments insert" ON public.vps_payments;
+DROP POLICY "own vps payments update" ON public.vps_payments;
+DROP POLICY "own vps payments delete" ON public.vps_payments;
+CREATE POLICY "own vps payments select" ON public.vps_payments FOR SELECT TO authenticated USING ((select auth.uid()) = user_id);
+CREATE POLICY "own vps payments insert" ON public.vps_payments FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id AND client_id IN (SELECT c.id FROM public.clients c WHERE c.user_id = (select auth.uid())));
+CREATE POLICY "own vps payments update" ON public.vps_payments FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id);
+CREATE POLICY "own vps payments delete" ON public.vps_payments FOR DELETE TO authenticated USING ((select auth.uid()) = user_id);

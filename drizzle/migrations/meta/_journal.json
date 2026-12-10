@@ -8,6 +8,20 @@
       "when": 1796784408480,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796895315932,
+      "tag": "0001_add_deposit_and_vps_payment_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796895329930,
+      "tag": "0002_optimize_history_policies",
+      "breakpoints": true
     }
   ]
 }
