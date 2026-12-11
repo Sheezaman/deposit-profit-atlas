@@ -9,6 +9,7 @@ import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, 
 import { vpsStatus, localDate } from "@/lib/vps-status";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
+import { DepositHistory, VpsHistory } from "@/components/client-history";
 import { ThemeToggle } from "@/components/theme-provider";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -130,7 +131,24 @@ function Index() {
   };
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
-  const [viewing, setViewing] = useState<Client | null>(null);
+  const [selectedClient, setViewing] = useState<Client | null>(null);
+  const viewing = selectedClient ? clients.find((c) => c.id === selectedClient.id) ?? selectedClient : null;
+  const { data: hasDepositHistory = false } = useQuery({
+    queryKey: ["deposits-exist", editing?.id], enabled: !!editing?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("deposits").select("id").eq("client_id", editing?.id ?? "").limit(1);
+      if (error) throw error;
+      return data.length > 0;
+    },
+  });
+  const { data: hasVpsHistory = false } = useQuery({
+    queryKey: ["vps-history-exists", editing?.id], enabled: !!editing?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("vps_payments").select("id").eq("client_id", editing?.id ?? "").limit(1);
+      if (error) throw error;
+      return data.length > 0;
+    },
+  });
   const vps = viewing ? vpsStatus(viewing.lastPayment, viewing.nextVps, localDate(new Date())) : "Pending";
 
   const stats = useMemo(() => {
@@ -256,10 +274,12 @@ function Index() {
                       {f.options.map((o) => <option key={o}>{o}</option>)}
                     </select>
                   ) : (
-                    <Input id={f.key} type={f.type ?? "text"} value={String(editing[f.key])} onChange={(e) => setEditing({ ...editing, [f.key]: f.type === "number" ? Number(e.target.value) : e.target.value })} />
+                    <Input id={f.key} disabled={(hasDepositHistory && (f.key === "initialDeposit" || f.key === "additionalDeposit")) || (hasVpsHistory && (f.key === "lastPayment" || f.key === "nextVps"))} type={f.type ?? "text"} value={String(editing[f.key])} onChange={(e) => setEditing({ ...editing, [f.key]: f.type === "number" ? Number(e.target.value) : e.target.value })} />
                   )}
                 </div>
               ))}
+              {hasDepositHistory && <p className="text-sm text-muted-foreground sm:col-span-2">Deposit amounts come from Deposit History. Open the client details to add or remove deposits.</p>}
+              {hasVpsHistory && <p className="text-sm text-muted-foreground sm:col-span-2">VPS dates come from VPS Payment History.</p>}
               <p className="text-sm text-muted-foreground sm:col-span-2">Total Deposit: <span className="font-semibold text-foreground">{money(total(editing))}</span></p>
             </div>
           )}
@@ -300,6 +320,8 @@ function Index() {
                   { label: "Additional Deposit", value: money(viewing.additionalDeposit) },
                   { label: "Total Deposit", value: <span className="text-base font-bold text-primary">{money(total(viewing))}</span> },
                 ]} />
+                <DepositHistory key={`deposit-${viewing.id}`} client={viewing} />
+                <VpsHistory key={`vps-${viewing.id}`} client={viewing} />
                 <Section title="Algo & VPS" items={[
                   { label: "Algo Fee Paid", value: <Badge variant={statusVariant(viewing.algoFeePaid)}>{viewing.algoFeePaid}</Badge> },
                   { label: "Last Payment Date", value: fmtDate(viewing.lastPayment) },

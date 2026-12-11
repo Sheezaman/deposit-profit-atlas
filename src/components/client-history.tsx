@@ -28,7 +28,7 @@ export type DepositClient = { id: string; joined: string | null; initialDeposit:
 
 export function DepositHistory({ client }: { client: DepositClient }) {
   const refresh = useRefresh(client.id);
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, isError } = useQuery({
     queryKey: ["deposits", client.id],
     queryFn: async () => {
       const { data, error } = await supabase.from("deposits").select("*").eq("client_id", client.id).order("deposit_date").order("created_at");
@@ -40,24 +40,10 @@ export function DepositHistory({ client }: { client: DepositClient }) {
   const [form, setForm] = useState({ date: today, amount: "", kind: "" as DepositKind | "" });
   const kind: DepositKind = form.kind || (rows.length === 0 && client.initialDeposit === 0 ? "Initial" : "Additional");
 
-  const sync = async (list: { amount: number; kind: DepositKind }[]) => {
-    const t = depositTotals(list);
-    const { error } = await supabase.from("clients").update({ initial_deposit: t.initial, additional_deposit: t.additional }).eq("id", client.id);
-    if (error) throw error;
-  };
   const add = useMutation({
     mutationFn: async () => {
-      const amount = Number(form.amount);
-      const fresh: { client_id: string; deposit_date: string; amount: number; kind: DepositKind }[] = [];
-      // Keep amounts typed before the history existed, so totals never drop.
-      if (rows.length === 0) {
-        if (client.initialDeposit > 0) fresh.push({ client_id: client.id, deposit_date: client.joined || form.date, amount: client.initialDeposit, kind: "Initial" });
-        if (client.additionalDeposit > 0) fresh.push({ client_id: client.id, deposit_date: client.joined || form.date, amount: client.additionalDeposit, kind: "Additional" });
-      }
-      fresh.push({ client_id: client.id, deposit_date: form.date, amount, kind });
-      const { error } = await supabase.from("deposits").insert(fresh);
+      const { error } = await supabase.from("deposits").insert({ client_id: client.id, deposit_date: form.date, amount: Number(form.amount), kind });
       if (error) throw error;
-      await sync([...rows, ...fresh]);
     },
     onSuccess: () => { refresh(); setForm({ date: today, amount: "", kind: "" }); toast.success("Deposit added"); },
     onError: () => toast.error("Couldn't add the deposit"),
@@ -66,7 +52,7 @@ export function DepositHistory({ client }: { client: DepositClient }) {
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("deposits").delete().eq("id", id);
       if (error) throw error;
-      await sync(rows.filter((r) => r.id !== id));
+
     },
     onSuccess: () => { refresh(); toast.success("Deposit removed"); },
     onError: () => toast.error("Couldn't remove the deposit"),
@@ -79,13 +65,13 @@ export function DepositHistory({ client }: { client: DepositClient }) {
         <h3 className="text-xs font-semibold uppercase tracking-wider text-sidebar-primary">Deposit History</h3>
         <Badge variant="secondary">{rows.length} {rows.length === 1 ? "deposit" : "deposits"}</Badge>
       </div>
-      {isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
-        <p className="mt-3 text-sm text-muted-foreground">No deposits recorded yet. Add one below — any amount already entered on the client is kept as its first entry.</p>
+      {isError ? <p className="mt-3 text-sm text-destructive">Couldn’t load history. Please reopen this box to try again.</p> : isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">No deposits recorded yet. Add a dated deposit below.</p>
       ) : (
         <ul className="mt-3 divide-y">
           {rows.map((r) => (
             <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2">
-              <div className="min-w-0"><p className="text-sm font-medium">{fmt(r.deposit_date)}</p><p className="text-xs text-muted-foreground">{r.kind}</p></div>
+              <div className="min-w-0"><p className="text-sm font-medium">{r.is_opening_balance ? "Opening balance · date not recorded" : fmt(r.deposit_date)}</p><p className="text-xs text-muted-foreground">{r.kind}</p></div>
               <p className="text-sm font-semibold">{money(r.amount)}</p>
               <Button size="icon" variant="ghost" aria-label={`Remove deposit of ${money(r.amount)} on ${fmt(r.deposit_date)}`} onClick={() => confirm("Remove this deposit?") && remove.mutate(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </li>
@@ -105,7 +91,7 @@ export function DepositHistory({ client }: { client: DepositClient }) {
             <option>Initial</option><option>Additional</option>
           </select>
         </div>
-        <Button type="submit" disabled={add.isPending}><Plus className="h-4 w-4" />Add Deposit</Button>
+        <Button type="submit" disabled={add.isPending || isLoading || isError}><Plus className="h-4 w-4" />Add Deposit</Button>
       </form>
     </div>
   );
@@ -115,7 +101,7 @@ export type VpsClient = { id: string; name: string; vpsCharge: number; lastPayme
 
 export function VpsHistory({ client }: { client: VpsClient }) {
   const refresh = useRefresh(client.id);
-  const { data: rows = [], isLoading } = useQuery({
+  const { data: rows = [], isLoading, isError } = useQuery({
     queryKey: ["vps-payments", client.id],
     queryFn: async () => {
       const { data, error } = await supabase.from("vps_payments").select("*").eq("client_id", client.id).order("paid_on").order("created_at");
@@ -126,18 +112,13 @@ export function VpsHistory({ client }: { client: VpsClient }) {
   const today = localDate(new Date());
   const [form, setForm] = useState({ paidOn: today, amount: "" });
 
-  const sync = async (list: { paid_on: string; coverage_end: string }[]) => {
-    const s = vpsSummary(list);
-    const { error } = await supabase.from("clients").update({ last_payment: s.lastPaid, next_vps: s.nextDue }).eq("id", client.id);
-    if (error) throw error;
-  };
   const add = useMutation({
     mutationFn: async () => {
       const cov = nextCoverage(rows, rows.length ? null : client.nextVps, form.paidOn);
       const entry = { client_id: client.id, paid_on: form.paidOn, amount: Number(form.amount || client.vpsCharge), coverage_start: cov.start, coverage_end: cov.end };
       const { error } = await supabase.from("vps_payments").insert(entry);
       if (error) throw error;
-      await sync([...rows, entry]);
+
     },
     onSuccess: () => { refresh(); setForm({ paidOn: today, amount: "" }); toast.success("VPS payment added"); },
     onError: () => toast.error("Couldn't add the VPS payment"),
@@ -146,8 +127,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
     mutationFn: async (id: string) => {
       const { error } = await supabase.from("vps_payments").delete().eq("id", id);
       if (error) throw error;
-      const left = rows.filter((r) => r.id !== id);
-      if (left.length) await sync(left);
+
     },
     onSuccess: () => { refresh(); toast.success("VPS payment removed"); },
     onError: () => toast.error("Couldn't remove the VPS payment"),
@@ -167,7 +147,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
         <div className="min-w-0"><p className="text-xs text-muted-foreground">Next VPS due date</p><p className="text-2xl font-bold text-primary">{summary.nextDue ? fmt(summary.nextDue) : "—"}</p></div>
         <Badge variant={variant}>{status}</Badge>
       </div>
-      {isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
+      {isError ? <p className="mt-3 text-sm text-destructive">Couldn’t load history. Please reopen this box to try again.</p> : isLoading ? <p className="mt-3 text-sm text-muted-foreground">Loading…</p> : rows.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">No VPS payments recorded yet.</p>
       ) : (
         <ul className="mt-3 divide-y border-t">
@@ -187,7 +167,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
       <form className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <div className="space-y-1"><Label htmlFor={`vps-date-${client.id}`}>Paid on</Label><Input id={`vps-date-${client.id}`} type="date" required value={form.paidOn} onChange={(e) => setForm({ ...form, paidOn: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor={`vps-amt-${client.id}`}>Amount paid</Label><Input id={`vps-amt-${client.id}`} type="number" min="0" step="any" placeholder={String(client.vpsCharge)} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
-        <Button type="submit" disabled={add.isPending}><Plus className="h-4 w-4" />Add VPS Payment</Button>
+        <Button type="submit" disabled={add.isPending || isLoading || isError}><Plus className="h-4 w-4" />Add VPS Payment</Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">Each payment covers one month, continuing from the previous one.</p>
     </div>

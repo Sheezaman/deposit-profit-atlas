@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Server, ArrowLeft, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { getVpsClients, updateVpsPayment } from "@/lib/vps.functions";
+import { VpsHistory } from "@/components/client-history";
 import { localDate, vpsStatus } from "@/lib/vps-status";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme-provider";
@@ -71,14 +72,14 @@ function VpsManagement() {
       </header>
       <main className="mx-auto -mt-14 max-w-7xl px-4 pb-12 sm:px-8">
         <section className="rounded-xl border bg-card shadow-sm">
-          <div className="border-b p-5"><h2 className="text-lg font-semibold">VPS & Payments</h2><p className="mt-1 text-sm text-muted-foreground">Select a client to update their monthly fee and payment dates. Status updates automatically.</p></div>
+          <div className="border-b p-5"><h2 className="text-lg font-semibold">VPS & Payments</h2><p className="mt-1 text-sm text-muted-foreground">Select a client to see their VPS payment history, add a payment, or update their monthly fee.</p></div>
           <Table>
             <TableHeader><TableRow>{["Client", "Monthly Fee", "Last Paid", "Next Due", "Status"].map((label) => <TableHead key={label} className="whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
               {clients.map((client) => {
                 const status = today ? vpsStatus(client.last_payment, client.next_vps, today) : null;
                 return <TableRow key={client.id}>
-                  <TableCell><button className="flex items-center gap-2 rounded-sm text-left font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2" aria-label={`Edit VPS payment for ${client.name}`} onClick={() => setEditing({ id: client.id, name: client.name, monthlyFee: String(client.vps_charge), lastPaid: client.last_payment ?? "", nextDue: client.next_vps ?? "" })}>{client.name}<Pencil className="h-3 w-3 shrink-0" /></button>{client.account && <p className="mt-1 text-xs text-muted-foreground">{client.account}</p>}</TableCell>
+                  <TableCell><button className="flex items-center gap-2 rounded-sm text-left font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2" aria-label={`View VPS history for ${client.name}`} onClick={() => setEditing({ id: client.id, name: client.name, monthlyFee: String(client.vps_charge), lastPaid: client.last_payment ?? "", nextDue: client.next_vps ?? "" })}>{client.name}<Pencil className="h-3 w-3 shrink-0" /></button>{client.account && <p className="mt-1 text-xs text-muted-foreground">{client.account}</p>}</TableCell>
                   <TableCell className="whitespace-nowrap font-semibold">{money(Number(client.vps_charge))}</TableCell>
                   <TableCell className="whitespace-nowrap">{dateLabel(client.last_payment)}</TableCell>
                   <TableCell className="whitespace-nowrap">{dateLabel(client.next_vps)}</TableCell>
@@ -92,11 +93,10 @@ function VpsManagement() {
         </section>
       </main>
       <Dialog open={!!editing} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent><DialogHeader><DialogTitle>Edit VPS payment</DialogTitle><DialogDescription>{editing?.name} · Changes also appear in your client dashboard.</DialogDescription></DialogHeader>
-          {editing && <form onSubmit={(event) => { event.preventDefault(); save.mutate({ data: { id: editing.id, monthlyFee: Number(editing.monthlyFee), lastPaid: editing.lastPaid || null, nextDue: editing.nextDue || null } }); }} className="space-y-4">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>{editing?.name} – VPS Management</DialogTitle><DialogDescription>{editing?.name} · Changes also appear in your client dashboard.</DialogDescription></DialogHeader>
+          {editing && <VpsHistory key={editing.id} client={{ id: editing.id, name: editing.name, vpsCharge: Number(editing.monthlyFee), lastPayment: clients.find((c) => c.id === editing.id)?.last_payment ?? null, nextVps: clients.find((c) => c.id === editing.id)?.next_vps ?? null }} />}
+          {editing && <form onSubmit={(event) => { event.preventDefault(); save.mutate({ data: { id: editing.id, monthlyFee: Number(editing.monthlyFee), lastPaid: clients.find((c) => c.id === editing.id)?.last_payment ?? null, nextDue: clients.find((c) => c.id === editing.id)?.next_vps ?? null } }); }} className="space-y-4">
             <div className="space-y-2"><Label htmlFor="monthly-fee">Monthly Fee</Label><Input id="monthly-fee" type="number" min="0" step="any" required value={editing.monthlyFee} onChange={(event) => setEditing({ ...editing, monthlyFee: event.target.value })} /></div>
-            <div className="space-y-2"><Label htmlFor="last-paid">Last Paid</Label><Input id="last-paid" type="date" value={editing.lastPaid} onChange={(event) => setEditing({ ...editing, lastPaid: event.target.value })} /></div>
-            <div className="space-y-2"><Label htmlFor="next-due">Next Due</Label><Input id="next-due" type="date" value={editing.nextDue} onChange={(event) => setEditing({ ...editing, nextDue: event.target.value })} /></div>
             <DialogFooter><Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : "Save"}</Button></DialogFooter>
           </form>}
         </DialogContent>

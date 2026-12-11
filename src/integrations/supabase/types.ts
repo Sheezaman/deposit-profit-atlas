@@ -106,6 +106,7 @@ export type Database = {
           created_at: string
           deposit_date: string
           id: string
+          is_opening_balance: boolean
           kind: string
           user_id: string
         }
@@ -116,6 +117,7 @@ export type Database = {
           created_at?: string
           deposit_date: string
           id?: string
+          is_opening_balance?: boolean
           kind: string
           user_id?: string
         }
@@ -125,6 +127,7 @@ export type Database = {
           created_at?: string
           deposit_date?: string
           id?: string
+          is_opening_balance?: boolean
           kind?: string
           user_id?: string
         }

@@ -5,6 +5,7 @@ export type VpsEntry = { paid_on: string; coverage_end: string };
 /** Same day next month, clamped to the month's last day (31 Jan -> 28/29 Feb). */
 export function addMonth(date: string): string {
   const [y, m, d] = date.split("-").map(Number);
+  if (y === undefined || m === undefined || d === undefined) throw new Error("Invalid date");
   const ny = m === 12 ? y + 1 : y;
   const nm = m === 12 ? 1 : m + 1;
   const last = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
@@ -20,9 +21,10 @@ export function nextCoverage(payments: VpsEntry[], currentDue: string | null, pa
 
 /** Client dates derived from the payment history. */
 export function vpsSummary(payments: VpsEntry[]) {
-  if (payments.length === 0) return { lastPaid: null, nextDue: null };
-  const lastPaid = payments.reduce((m, p) => (p.paid_on > m ? p.paid_on : m), payments[0].paid_on);
-  const nextDue = payments.reduce((m, p) => (p.coverage_end > m ? p.coverage_end : m), payments[0].coverage_end);
+  const first = payments[0];
+  if (!first) return { lastPaid: null, nextDue: null };
+  const lastPaid = payments.reduce((m, p) => (p.paid_on > m ? p.paid_on : m), first.paid_on);
+  const nextDue = payments.reduce((m, p) => (p.coverage_end > m ? p.coverage_end : m), first.coverage_end);
   return { lastPaid, nextDue };
 }
 
