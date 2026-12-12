@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addMonth, depositTotals, nextCoverage, vpsSummary } from "@/lib/history";
+import { addMonth, depositTotals, nextCoverage, vpsSummary, vpsPayer } from "@/lib/history";
 
 describe("deposit history", () => {
   it("adds up Rafeek's example: 2,000 initial + 5,000 + 4,000 additional = 11,000", () => {
@@ -24,5 +24,15 @@ describe("VPS payment history", () => {
   });
   it("clamps month ends", () => {
     expect(addMonth("2027-01-31")).toBe("2027-02-28");
+  });
+});
+
+describe("VPS payer", () => {
+  it.each(["Client", "Admin"])("allows %s as who paid", (payer) => {
+    expect(vpsPayer.parse(payer)).toBe(payer);
+  });
+  it("requires one of the two payer choices", () => {
+    expect(vpsPayer.safeParse("").success).toBe(false);
+    expect(vpsPayer.safeParse("Other").success).toBe(false);
   });
 });

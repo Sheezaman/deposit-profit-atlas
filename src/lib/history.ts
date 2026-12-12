@@ -1,3 +1,8 @@
+import { z } from "zod";
+
+export const vpsPayer = z.enum(["Client", "Admin"]);
+export type VpsPayer = z.infer<typeof vpsPayer>;
+
 export type DepositKind = "Initial" | "Additional";
 export type DepositEntry = { amount: number; kind: DepositKind };
 export type VpsEntry = { paid_on: string; coverage_end: string };

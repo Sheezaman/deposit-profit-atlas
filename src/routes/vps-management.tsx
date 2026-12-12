@@ -3,6 +3,8 @@ import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@ta
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Server, ArrowLeft, Pencil } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { loadPrivateRows } from "@/lib/dashboard-access";
 import { toast } from "sonner";
 import { getVpsClients, updateVpsPayment } from "@/lib/vps.functions";
 import { VpsHistory } from "@/components/client-history";
@@ -15,10 +17,15 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const vpsOptions = () => queryOptions({ queryKey: ["vps-clients"], queryFn: () => getVpsClients() });
+const vpsOptions = (userId: string | null) => queryOptions({ queryKey: ["vps-clients", userId], queryFn: () => loadPrivateRows(userId, () => getVpsClients()) });
 
-export const Route = createFileRoute("/_authenticated/vps-management")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(vpsOptions()),
+export const Route = createFileRoute("/vps-management")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    return { userId: data.user?.id ?? null };
+  },
+  loader: ({ context }) => context.queryClient.ensureQueryData(vpsOptions(context.userId)),
   pendingComponent: () => <div className="p-8 text-muted-foreground">Loading VPS details…</div>,
   errorComponent: ({ reset }) => {
     const router = useRouter();
@@ -41,7 +48,8 @@ const money = (value: number) => "$" + value.toLocaleString("en-US", { maximumFr
 const dateLabel = (value: string | null) => value ? new Date(value + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 
 function VpsManagement() {
-  const { data: clients } = useSuspenseQuery(vpsOptions());
+  const { userId } = Route.useRouteContext();
+  const { data: clients } = useSuspenseQuery(vpsOptions(userId));
   const qc = useQueryClient();
   const savePayment = useServerFn(updateVpsPayment);
   const [editing, setEditing] = useState<PaymentEdit | null>(null);
@@ -86,7 +94,7 @@ function VpsManagement() {
                   <TableCell>{status ? <Badge variant={status === "Overdue" ? "destructive" : status === "Paid" ? "default" : "secondary"}>{status}</Badge> : "—"}</TableCell>
                 </TableRow>;
               })}
-              {clients.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">No clients yet. Add a client from the dashboard to manage their VPS payments.</TableCell></TableRow>}
+              {clients.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">{userId ? "No clients yet. Add a client from the dashboard to manage their VPS payments." : "Saved VPS payments are not shown in this preview."}</TableCell></TableRow>}
             </TableBody>
           </Table>
           <p className="border-t p-4 text-xs text-muted-foreground">Past due dates are Overdue. Recorded payments with a current due date are Paid. Missing dates are Pending.</p>

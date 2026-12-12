@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { loadPrivateRows } from "@/lib/dashboard-access";
 import { toast } from "sonner";
 import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
 import { vpsStatus, localDate } from "@/lib/vps-status";
@@ -17,7 +18,12 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-export const Route = createFileRoute("/_authenticated/dashboard")({
+export const Route = createFileRoute("/dashboard")({
+  ssr: false,
+  beforeLoad: async () => {
+    const { data } = await supabase.auth.getUser();
+    return { userId: data.user?.id ?? null };
+  },
   head: () => ({
     meta: [
       { title: "SynthicatorX Algo" },
@@ -96,18 +102,20 @@ function statusVariant(s: string): "default" | "secondary" | "destructive" | "ou
 }
 
 function Index() {
+  const { userId } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: clients = [], isLoading } = useQuery({
-    queryKey: ["clients"],
-    queryFn: async () => {
+    queryKey: ["clients", userId],
+    queryFn: () => loadPrivateRows(userId, async () => {
       const { data, error } = await supabase.from("clients").select("*").order("created_at");
       if (error) throw error;
       return data.map(fromRow);
-    },
+    }),
   });
   const saveMut = useMutation({
     mutationFn: async (c: Client) => {
+      if (!userId) throw new Error("Saved records require private access");
       const { error } = c.id
         ? await supabase.from("clients").update(toRow(c)).eq("id", c.id)
         : await supabase.from("clients").insert(toRow(c));
@@ -118,6 +126,7 @@ function Index() {
   });
   const delMut = useMutation({
     mutationFn: async (id: string) => {
+      if (!userId) throw new Error("Saved records require private access");
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) throw error;
     },
@@ -192,7 +201,7 @@ function Index() {
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm"><Link to="/vps-management">VPS Management</Link></Button>
             <ThemeToggle />
-            <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>
+            {userId && <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>}
           </div>
         </div>
       </header>
@@ -207,6 +216,7 @@ function Index() {
           ))}
         </section>
 
+        {!userId && <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground" role="status">Dashboard preview — saved client records and changes require private access.</p>}
         <section className="rounded-xl border bg-card shadow-sm">
           <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -218,7 +228,7 @@ function Index() {
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input className="pl-8" placeholder="Search clients" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
-              <Button onClick={() => setEditing({ ...blank })}><Plus className="h-4 w-4" />Add Client</Button>
+              <Button disabled={!userId} onClick={() => setEditing({ ...blank })}><Plus className="h-4 w-4" />Add Client</Button>
             </div>
           </div>
           <Table>
@@ -254,7 +264,7 @@ function Index() {
                 </TableRow>
               ))}
               {shown.length === 0 && (
-                <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : "No clients yet — add your first client"}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : !userId ? "Saved client records are not shown in this preview" : "No clients yet — add your first client"}</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

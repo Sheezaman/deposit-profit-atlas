@@ -151,6 +151,7 @@ export type Database = {
           id: string
           paid_on: string
           user_id: string
+          who_paid: string | null
         }
         ComputedFields: never
         Insert: {
@@ -162,6 +163,7 @@ export type Database = {
           id?: string
           paid_on: string
           user_id?: string
+          who_paid?: string | null
         }
         Update: {
           amount?: number
@@ -172,6 +174,7 @@ export type Database = {
           id?: string
           paid_on?: string
           user_id?: string
+          who_paid?: string | null
         }
         Relationships: [
           {

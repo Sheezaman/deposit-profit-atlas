@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { depositTotals, nextCoverage, vpsSummary, type DepositKind } from "@/lib/history";
+import { depositTotals, nextCoverage, vpsSummary, type DepositKind, vpsPayer } from "@/lib/history";
 import { localDate, vpsStatus } from "@/lib/vps-status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -110,17 +110,17 @@ export function VpsHistory({ client }: { client: VpsClient }) {
     },
   });
   const today = localDate(new Date());
-  const [form, setForm] = useState({ paidOn: today, amount: "" });
+  const [form, setForm] = useState({ paidOn: today, amount: "", whoPaid: "" });
 
   const add = useMutation({
     mutationFn: async () => {
       const cov = nextCoverage(rows, rows.length ? null : client.nextVps, form.paidOn);
-      const entry = { client_id: client.id, paid_on: form.paidOn, amount: Number(form.amount || client.vpsCharge), coverage_start: cov.start, coverage_end: cov.end };
+      const entry = { who_paid: vpsPayer.parse(form.whoPaid), client_id: client.id, paid_on: form.paidOn, amount: Number(form.amount || client.vpsCharge), coverage_start: cov.start, coverage_end: cov.end };
       const { error } = await supabase.from("vps_payments").insert(entry);
       if (error) throw error;
 
     },
-    onSuccess: () => { refresh(); setForm({ paidOn: today, amount: "" }); toast.success("VPS payment added"); },
+    onSuccess: () => { refresh(); setForm({ paidOn: today, amount: "", whoPaid: "" }); toast.success("VPS payment added"); },
     onError: () => toast.error("Couldn't add the VPS payment"),
   });
   const remove = useMutation({
@@ -153,7 +153,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
         <ul className="mt-3 divide-y border-t">
           {rows.map((r) => (
             <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-2">
-              <div className="min-w-0"><p className="text-sm font-medium">{fmt(r.paid_on)}</p><p className="text-xs text-muted-foreground">Coverage: {short(r.coverage_start)} – {short(r.coverage_end)}</p></div>
+              <div className="min-w-0"><p className="text-sm font-medium">{fmt(r.paid_on)}</p><p className="text-xs text-muted-foreground">Coverage: {short(r.coverage_start)} – {short(r.coverage_end)}</p><p className="text-xs text-muted-foreground">Who paid: {r.who_paid ?? "Not recorded"}</p></div>
               <div className="text-right"><p className="text-sm font-semibold">{money(r.amount)}</p><Badge variant="default" className="mt-1">Paid</Badge></div>
               <Button size="icon" variant="ghost" aria-label={`Remove VPS payment on ${fmt(r.paid_on)}`} onClick={() => confirm("Remove this VPS payment?") && remove.mutate(r.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </li>
@@ -164,10 +164,11 @@ export function VpsHistory({ client }: { client: VpsClient }) {
         <div><dt className="text-xs text-muted-foreground">Total VPS Payments</dt><dd className="font-bold">{money(totalPaid)}</dd></div>
         <div><dt className="text-xs text-muted-foreground">Monthly fee</dt><dd className="font-medium">{money(client.vpsCharge)}</dd></div>
       </dl>
-      <form className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
+      <form className="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2 sm:items-end" onSubmit={(e) => { e.preventDefault(); add.mutate(); }}>
         <div className="space-y-1"><Label htmlFor={`vps-date-${client.id}`}>Paid on</Label><Input id={`vps-date-${client.id}`} type="date" required value={form.paidOn} onChange={(e) => setForm({ ...form, paidOn: e.target.value })} /></div>
         <div className="space-y-1"><Label htmlFor={`vps-amt-${client.id}`}>Amount paid</Label><Input id={`vps-amt-${client.id}`} type="number" min="0" step="any" placeholder={String(client.vpsCharge)} value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
-        <Button type="submit" disabled={add.isPending || isLoading || isError}><Plus className="h-4 w-4" />Add VPS Payment</Button>
+        <div className="space-y-1"><Label htmlFor={`vps-payer-${client.id}`}>Who paid</Label><select id={`vps-payer-${client.id}`} required className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm" value={form.whoPaid} onChange={(e) => setForm({ ...form, whoPaid: e.target.value })}><option value="" disabled>Select who paid</option><option value="Client">Client</option><option value="Admin">Admin</option></select></div>
+        <Button type="submit" disabled={!form.whoPaid || add.isPending || isLoading || isError}><Plus className="h-4 w-4" />Add VPS Payment</Button>
       </form>
       <p className="mt-2 text-xs text-muted-foreground">Each payment covers one month, continuing from the previous one.</p>
     </div>
