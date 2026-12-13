@@ -1,10 +1,11 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { getGateStatus, lockSite } from "@/lib/gate.functions";
+import { getClients, saveClient, deleteClient, getDeposits, getVpsHistory } from "@/lib/dashboard.functions";
 import type { Tables } from "@/integrations/supabase/types";
-import { loadPrivateRows } from "@/lib/dashboard-access";
 import { toast } from "sonner";
 import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
 import { vpsStatus, localDate } from "@/lib/vps-status";
@@ -21,8 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 export const Route = createFileRoute("/dashboard")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    return { userId: data.user?.id ?? null };
+    if (!(await getGateStatus()).unlocked) throw redirect({ to: "/unlock" });
   },
   head: () => ({
     meta: [
@@ -102,41 +102,36 @@ function statusVariant(s: string): "default" | "secondary" | "destructive" | "ou
 }
 
 function Index() {
-  const { userId } = Route.useRouteContext();
+  const fetchClients = useServerFn(getClients);
+  const saveRecord = useServerFn(saveClient);
+  const deleteRecord = useServerFn(deleteClient);
+  const fetchDeposits = useServerFn(getDeposits);
+  const fetchVpsHistory = useServerFn(getVpsHistory);
+  const lock = useServerFn(lockSite);
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: clients = [], isLoading } = useQuery({
-    queryKey: ["clients", userId],
-    queryFn: () => loadPrivateRows(userId, async () => {
-      const { data, error } = await supabase.from("clients").select("*").order("created_at");
-      if (error) throw error;
-      return data.map(fromRow);
-    }),
+    queryKey: ["clients", "shared-workspace"],
+    queryFn: async () => (await fetchClients()).map(fromRow),
   });
   const saveMut = useMutation({
     mutationFn: async (c: Client) => {
-      if (!userId) throw new Error("Saved records require private access");
-      const { error } = c.id
-        ? await supabase.from("clients").update(toRow(c)).eq("id", c.id)
-        : await supabase.from("clients").insert(toRow(c));
-      if (error) throw error;
+      return saveRecord({ data: { id: c.id || null, client: toRow(c) } });
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); setEditing(null); toast.success("Client saved"); },
     onError: () => toast.error("Couldn't save the client"),
   });
   const delMut = useMutation({
     mutationFn: async (id: string) => {
-      if (!userId) throw new Error("Saved records require private access");
-      const { error } = await supabase.from("clients").delete().eq("id", id);
-      if (error) throw error;
+      return deleteRecord({ data: { id } });
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); },
     onError: () => toast.error("Couldn't delete the client"),
   });
   const signOut = async () => {
     await qc.cancelQueries(); qc.clear();
-    await supabase.auth.signOut();
-    navigate({ to: "/auth", replace: true });
+    await lock();
+    navigate({ to: "/unlock", replace: true });
   };
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
@@ -145,17 +140,13 @@ function Index() {
   const { data: hasDepositHistory = false } = useQuery({
     queryKey: ["deposits-exist", editing?.id], enabled: !!editing?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("deposits").select("id").eq("client_id", editing?.id ?? "").limit(1);
-      if (error) throw error;
-      return data.length > 0;
+      return (await fetchDeposits({ data: { clientId: editing?.id ?? "" } })).length > 0;
     },
   });
   const { data: hasVpsHistory = false } = useQuery({
     queryKey: ["vps-history-exists", editing?.id], enabled: !!editing?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("vps_payments").select("id").eq("client_id", editing?.id ?? "").limit(1);
-      if (error) throw error;
-      return data.length > 0;
+      return (await fetchVpsHistory({ data: { clientId: editing?.id ?? "" } })).length > 0;
     },
   });
   const vps = viewing ? vpsStatus(viewing.lastPayment, viewing.nextVps, localDate(new Date())) : "Pending";
@@ -201,7 +192,7 @@ function Index() {
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm"><Link to="/vps-management">VPS Management</Link></Button>
             <ThemeToggle />
-            {userId && <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Sign out</Button>}
+            <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Lock Dashboard</Button>
           </div>
         </div>
       </header>
@@ -216,7 +207,6 @@ function Index() {
           ))}
         </section>
 
-        {!userId && <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground" role="status">Dashboard preview — saved client records and changes require private access.</p>}
         <section className="rounded-xl border bg-card shadow-sm">
           <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -228,7 +218,7 @@ function Index() {
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input className="pl-8" placeholder="Search clients" value={query} onChange={(e) => setQuery(e.target.value)} />
               </div>
-              <Button disabled={!userId} onClick={() => setEditing({ ...blank })}><Plus className="h-4 w-4" />Add Client</Button>
+              <Button onClick={() => setEditing({ ...blank })}><Plus className="h-4 w-4" />Add Client</Button>
             </div>
           </div>
           <Table>
@@ -264,7 +254,7 @@ function Index() {
                 </TableRow>
               ))}
               {shown.length === 0 && (
-                <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : !userId ? "Saved client records are not shown in this preview" : "No clients yet — add your first client"}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={23} className="py-10 text-center text-muted-foreground">{isLoading ? "Loading…" : "No clients yet — add your first client"}</TableCell></TableRow>
               )}
             </TableBody>
           </Table>

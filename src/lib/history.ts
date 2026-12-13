@@ -20,7 +20,7 @@ export function addMonth(date: string): string {
 /** A new payment covers one month, starting where the previous coverage ended (or the current due date, or the payment date). */
 export function nextCoverage(payments: VpsEntry[], currentDue: string | null, paidOn: string) {
   const lastEnd = payments.reduce<string | null>((m, p) => (!m || p.coverage_end > m ? p.coverage_end : m), null);
-  const start = lastEnd ?? currentDue ?? paidOn;
+  const start = lastEnd ?? (currentDue || paidOn);
   return { start, end: addMonth(start) };
 }
 

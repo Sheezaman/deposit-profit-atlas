@@ -1,10 +1,9 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter, redirect } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Server, ArrowLeft, Pencil } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { loadPrivateRows } from "@/lib/dashboard-access";
+import { getGateStatus } from "@/lib/gate.functions";
 import { toast } from "sonner";
 import { getVpsClients, updateVpsPayment } from "@/lib/vps.functions";
 import { VpsHistory } from "@/components/client-history";
@@ -17,15 +16,14 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const vpsOptions = (userId: string | null) => queryOptions({ queryKey: ["vps-clients", userId], queryFn: () => loadPrivateRows(userId, () => getVpsClients()) });
+const vpsOptions = () => queryOptions({ queryKey: ["vps-clients", "shared-workspace"], queryFn: () => getVpsClients() });
 
 export const Route = createFileRoute("/vps-management")({
   ssr: false,
   beforeLoad: async () => {
-    const { data } = await supabase.auth.getUser();
-    return { userId: data.user?.id ?? null };
+    if (!(await getGateStatus()).unlocked) throw redirect({ to: "/unlock" });
   },
-  loader: ({ context }) => context.queryClient.ensureQueryData(vpsOptions(context.userId)),
+  loader: ({ context }) => context.queryClient.ensureQueryData(vpsOptions()),
   pendingComponent: () => <div className="p-8 text-muted-foreground">Loading VPS details…</div>,
   errorComponent: ({ reset }) => {
     const router = useRouter();
@@ -48,8 +46,7 @@ const money = (value: number) => "$" + value.toLocaleString("en-US", { maximumFr
 const dateLabel = (value: string | null) => value ? new Date(value + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 
 function VpsManagement() {
-  const { userId } = Route.useRouteContext();
-  const { data: clients } = useSuspenseQuery(vpsOptions(userId));
+  const { data: clients } = useSuspenseQuery(vpsOptions());
   const qc = useQueryClient();
   const savePayment = useServerFn(updateVpsPayment);
   const [editing, setEditing] = useState<PaymentEdit | null>(null);
@@ -94,7 +91,7 @@ function VpsManagement() {
                   <TableCell>{status ? <Badge variant={status === "Overdue" ? "destructive" : status === "Paid" ? "default" : "secondary"}>{status}</Badge> : "—"}</TableCell>
                 </TableRow>;
               })}
-              {clients.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">{userId ? "No clients yet. Add a client from the dashboard to manage their VPS payments." : "Saved VPS payments are not shown in this preview."}</TableCell></TableRow>}
+              {clients.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-muted-foreground">No clients yet. Add a client from the dashboard to manage their VPS payments.</TableCell></TableRow>}
             </TableBody>
           </Table>
           <p className="border-t p-4 text-xs text-muted-foreground">Past due dates are Overdue. Recorded payments with a current due date are Paid. Missing dates are Pending.</p>

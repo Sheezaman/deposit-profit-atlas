@@ -30,9 +30,9 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Decisions
-- VPS Management projects existing clients' VPS charge and payment dates rather than duplicating records; authenticated server functions enforce RLS and mutations invalidate both client and VPS queries to keep views consistent.
+- VPS Management projects existing clients' VPS charge and payment dates rather than duplicating records; password-gated server functions scope access to the configured workspace owner and mutations invalidate both client and VPS queries to keep views consistent.
 - ThemeProvider owns the app-wide dark/light appearance via root CSS classes and a preference cookie; keep both palettes royal blue and use semantic colour tokens so all screens follow the selection.
 - Client records live in the Lovable Cloud `clients` table, scoped per user via RLS on user_id — client data is private.
-- Dashboard and VPS pages are public, session-aware previews; signed-out loads return no private rows, query keys include user ID, and writes remain authenticated. `/` and legacy `/auth` redirect to `/dashboard`; no Google sign-in screen.
+- Dashboard and VPS pages use a server-verified shared-password gate with an encrypted HttpOnly session; all client/history reads and writes check the gate and filter the fixed server-configured owner, preserving RLS for direct API access. `/` and legacy `/auth` redirect to `/dashboard`; `/unlock` has no account sign-up. Password rotation invalidates sessions to prevent stale access.
 
 - VPS payer is stored on each payment as nullable `who_paid`; new payments validate Client/Admin, while legacy nulls show Not recorded to avoid inventing a payer.

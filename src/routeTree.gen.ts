@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as VpsManagementRouteImport } from './routes/vps-management'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +30,11 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
+const UnlockRoute = UnlockRouteImport.update({
+  id: '/unlock',
+  path: '/unlock',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VpsManagementRoute = VpsManagementRouteImport.update({
   id: '/vps-management',
   path: '/vps-management',
@@ -39,12 +45,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
 }
 export interface FileRoutesById {
@@ -52,20 +60,22 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/dashboard' | '/vps-management'
+  fullPaths: '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/dashboard' | '/vps-management'
-  id: '__root__' | '/' | '/auth' | '/dashboard' | '/vps-management'
+  to: '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
+  id: '__root__' | '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
+  UnlockRoute: typeof UnlockRoute
   VpsManagementRoute: typeof VpsManagementRoute
 }
 
@@ -92,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/unlock': {
+      id: '/unlock'
+      path: '/unlock'
+      fullPath: '/unlock'
+      preLoaderRoute: typeof UnlockRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/vps-management': {
       id: '/vps-management'
       path: '/vps-management'
@@ -106,6 +123,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
+  UnlockRoute: UnlockRoute,
   VpsManagementRoute: VpsManagementRoute,
 }
 export const routeTree = rootRouteImport

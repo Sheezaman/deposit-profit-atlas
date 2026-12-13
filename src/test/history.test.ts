@@ -13,6 +13,9 @@ describe("VPS payment history", () => {
   it("first payment on 10 Dec covers 10 Dec – 10 Jan", () => {
     expect(nextCoverage([], null, "2026-12-10")).toEqual({ start: "2026-12-10", end: "2027-01-10" });
   });
+  it("treats a blank dashboard due date as missing for the first payment", () => {
+    expect(nextCoverage([], "", "2026-12-10")).toEqual({ start: "2026-12-10", end: "2027-01-10" });
+  });
   it("second payment continues from the previous coverage: 10 Jan – 10 Feb", () => {
     expect(nextCoverage([{ paid_on: "2026-12-10", coverage_end: "2027-01-10" }], null, "2027-01-08"))
       .toEqual({ start: "2027-01-10", end: "2027-02-10" });

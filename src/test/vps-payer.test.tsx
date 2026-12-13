@@ -3,12 +3,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { VpsHistory } from "@/components/client-history";
 
-const { insert } = vi.hoisted(() => ({ insert: vi.fn(async (_entry: unknown) => ({ error: null })) }));
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: () => ({
-    select: () => ({ eq: () => ({ order: () => ({ order: async () => ({ data: [], error: null }) }) }) }),
-    insert,
-  }) },
+const { insert } = vi.hoisted(() => ({ insert: vi.fn(async (_entry: unknown) => ({ ok: true })) }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/dashboard.functions", () => ({
+  getVpsHistory: async () => [],
+  addVpsPayment: insert,
+  getDeposits: async () => [],
+  addDeposit: vi.fn(),
+  removeHistory: vi.fn(),
 }));
 
 afterEach(() => { cleanup(); insert.mockClear(); });
@@ -21,7 +23,7 @@ describe("VPS payer selection saving", () => {
     expect(screen.getByRole("button", { name: "Add VPS Payment" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Who paid"), { target: { value: payer } });
     fireEvent.click(screen.getByRole("button", { name: "Add VPS Payment" }));
-    await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ who_paid: payer, client_id: "test-client", amount: 50 })));
+    await waitFor(() => expect(insert).toHaveBeenCalledWith({ data: expect.objectContaining({ who_paid: payer, client_id: "test-client", amount: 50 }) }));
     qc.clear();
   });
 });
