@@ -42,3 +42,4 @@ use the editor.
 - Withdrawal completion uses one service-role-only SECURITY INVOKER RPC with a per-workspace/client transaction lock and unique sequence number; complete the current record and create the next anniversary atomically. Never grant direct public access to the example withdrawal table or RPC.
 - Withdrawal filters/search live in URL state, and client mutations invalidate withdrawal queries so deleted or changed example clients cannot leave stale visible schedules.
 - Withdrawal profit cards use completed records for current clients: recorded net profit before splitting, actual company receipts, and recorded client shares; keep totals independent of table filters to avoid misrepresenting overall settlements.
+- Dashboard overview calculations stay in `dashboard-overview.ts`; company revenue uses only completed withdrawal receipts, while VPS totals stay separate, so both company receipt cards remain consistent.

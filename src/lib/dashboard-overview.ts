@@ -19,6 +19,6 @@ export function dashboardOverview(clients: DashboardOverviewClient[], records: W
     vps,
     companyReceived: withdrawals.received,
     clientPaid: withdrawals.clientPaid,
-    companyRevenue: Math.round((withdrawals.received + vps) * 100) / 100,
+    companyRevenue: withdrawals.received,
   };
 }

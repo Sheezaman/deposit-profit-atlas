@@ -33,7 +33,11 @@ describe("Main dashboard Business Overview", () => {
     expect(dashboardOverview(clients, [completed, pending], "2026-12-14")).toMatchObject({ companyReceived: 375, clientPaid: 400.01 });
   });
 
-  it("adds active VPS charges to actual company receipts for Total Company Revenue", () => {
-    expect(dashboardOverview(clients, [completed], "2026-12-14").companyRevenue).toBe(500);
+  it("includes only actual company profit-share receipts in Total Company Revenue, keeping VPS charges separate", () => {
+    expect(dashboardOverview(clients, [completed], "2026-12-14")).toMatchObject({ companyRevenue: 375, companyReceived: 375, vps: 125 });
+  });
+
+  it("shows zero company revenue when no withdrawals are completed, even with VPS charges", () => {
+    expect(dashboardOverview(clients, [], "2026-12-14")).toMatchObject({ companyRevenue: 0, vps: 125 });
   });
 });

@@ -200,7 +200,7 @@ function Index() {
               </article>
             ))}
           </div>
-          <p className="mt-5 text-xs leading-relaxed text-muted-foreground">Total Company Revenue combines actual company profit receipts with monthly VPS charges for active accounts. VPS Charges shows those active-account monthly charges.</p>
+          <p className="mt-5 text-xs leading-relaxed text-muted-foreground">Total Company Revenue shows actual company profit-share receipts only. VPS Charges is separate and shows monthly charges for active accounts.</p>
         </section>
 
         <section className="rounded-xl border bg-card shadow-sm">
