@@ -4,8 +4,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getClients, saveClient, deleteClient, getDeposits, getVpsHistory } from "@/lib/public-dashboard";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
-import { Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
+import { Pencil, Trash2, Plus, Users, Wallet, UserCheck, Search, Eye, TrendingUp, Building2, Server } from "lucide-react";
 import { vpsStatus, localDate } from "@/lib/vps-status";
+import { getExampleWithdrawals } from "@/lib/withdrawals.functions";
+import { dashboardOverview } from "@/lib/dashboard-overview";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { DepositHistory, VpsHistory } from "@/components/client-history";
@@ -101,6 +103,10 @@ function Index() {
     queryKey: ["clients", "public-demo"],
     queryFn: async () => (await getClients()).map(fromRow),
   });
+  const { data: withdrawalRecords = [], isLoading: withdrawalsLoading, isError: withdrawalsError } = useQuery({
+    queryKey: ["withdrawals", "public-example", "records"],
+    queryFn: async () => getExampleWithdrawals(),
+  });
   const saveMut = useMutation({
     mutationFn: async (c: Client) => {
       return saveClient({ data: { id: c.id || null, client: toRow(c) } });
@@ -133,16 +139,10 @@ function Index() {
   });
   const vps = viewing ? vpsStatus(viewing.lastPayment, viewing.nextVps, localDate(new Date())) : "Pending";
 
-  const stats = useMemo(() => {
-    const active = clients.filter((c) => c.accountStatus === "Active");
-    return {
-      count: clients.length,
-      active: active.length,
-      deposit: clients.reduce((s, c) => s + total(c), 0),
-      vps: active.reduce((s, c) => s + c.vpsCharge, 0),
-
-    };
-  }, [clients]);
+  const stats = useMemo(
+    () => dashboardOverview(clients, withdrawalRecords, localDate(new Date())),
+    [clients, withdrawalRecords],
+  );
 
   const shown = clients.filter((c) =>
     [c.name, c.account, c.email, c.broker, c.whatsapp].join(" ").toLowerCase().includes(query.toLowerCase()),
@@ -152,12 +152,15 @@ function Index() {
     if (editing) saveMut.mutate(editing);
   };
 
+  const withdrawalsReady = !withdrawalsLoading && !withdrawalsError;
   const cards = [
     { label: "Total Clients", value: String(stats.count), icon: Users },
     { label: "Active Accounts", value: String(stats.active), icon: UserCheck },
-    { label: "Total Deposit", value: money(stats.deposit), icon: Wallet },
-    { label: "Monthly VPS Charges", value: money(stats.vps), icon: CalendarClock },
-
+    { label: "Total Deposits", value: money(stats.deposit), icon: Wallet },
+    { label: "Total Company Revenue", value: withdrawalsReady ? money(stats.companyRevenue) : "—", icon: TrendingUp },
+    { label: "Company Profit Share Received", value: withdrawalsReady ? money(stats.companyReceived) : "—", icon: Building2 },
+    { label: "Client Profit Share Paid", value: withdrawalsReady ? money(stats.clientPaid) : "—", icon: Users },
+    { label: "VPS Charges", value: money(stats.vps), icon: Server },
   ];
 
   return (
@@ -180,14 +183,24 @@ function Index() {
       </header>
       <main className="mx-auto -mt-14 max-w-7xl space-y-6 px-4 pb-12 sm:px-8">
         <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground shadow-sm"><span className="font-semibold text-foreground">Public example workspace.</span> Fictional records only; additions and edits stay in this browser.</p>
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {cards.map(({ label, value, icon: Icon }) => (
-            <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">
-              <Icon className="h-5 w-5 text-primary" />
-              <p className="mt-3 text-xs text-muted-foreground">{label}</p>
-              <p className="mt-1 truncate text-xl font-bold text-card-foreground">{value}</p>
+        <section aria-labelledby="business-overview-title" className="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
+          <div className="flex flex-col items-start justify-between gap-4 min-[430px]:flex-row">
+            <div>
+              <h2 id="business-overview-title" className="text-2xl font-bold tracking-tight sm:text-3xl">SynthicatorX Algo</h2>
+              <p className="mt-2 text-sm text-muted-foreground">Live totals from your example workspace</p>
             </div>
-          ))}
+            <Badge variant="outline" className="shrink-0 border-success/30 bg-success/10 px-3 py-1 text-success">Business Overview</Badge>
+          </div>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4">
+            {cards.map(({ label, value, icon: Icon }) => (
+              <article key={label} aria-label={label} className="min-w-0 rounded-xl border bg-background/60 p-4 sm:p-5">
+                <Icon aria-hidden="true" className="h-6 w-6 text-primary sm:h-7 sm:w-7" />
+                <h3 className="mt-4 text-sm leading-snug text-muted-foreground sm:text-base">{label}</h3>
+                <p className="mt-2 break-words text-2xl font-bold tracking-tight text-card-foreground sm:text-3xl">{value}</p>
+              </article>
+            ))}
+          </div>
+          <p className="mt-5 text-xs leading-relaxed text-muted-foreground">Total Company Revenue combines actual company profit receipts with monthly VPS charges for active accounts. VPS Charges shows those active-account monthly charges.</p>
         </section>
 
         <section className="rounded-xl border bg-card shadow-sm">
