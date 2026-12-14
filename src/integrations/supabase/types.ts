@@ -186,12 +186,89 @@ export type Database = {
           },
         ]
       }
+      withdrawal_records: {
+        Row: {
+          actual_completion_date: string | null
+          amount_received: number | null
+          client_id: string
+          client_share: number | null
+          company_share: number | null
+          created_at: string
+          gross_profit: number | null
+          id: string
+          joined_date: string
+          net_profit: number | null
+          notes: string
+          payment_status: string
+          scheduled_date: string
+          transaction_reference: string
+          withdrawal_number: number
+          workspace_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actual_completion_date?: string | null
+          amount_received?: number | null
+          client_id: string
+          client_share?: number | null
+          company_share?: number | null
+          created_at?: string
+          gross_profit?: number | null
+          id?: string
+          joined_date: string
+          net_profit?: number | null
+          notes?: string
+          payment_status?: string
+          scheduled_date: string
+          transaction_reference?: string
+          withdrawal_number: number
+          workspace_id: string
+        }
+        Update: {
+          actual_completion_date?: string | null
+          amount_received?: number | null
+          client_id?: string
+          client_share?: number | null
+          company_share?: number | null
+          created_at?: string
+          gross_profit?: number | null
+          id?: string
+          joined_date?: string
+          net_profit?: number | null
+          notes?: string
+          payment_status?: string
+          scheduled_date?: string
+          transaction_reference?: string
+          withdrawal_number?: number
+          workspace_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      complete_example_withdrawal: {
+        Args: {
+          p_actual: string
+          p_client: string
+          p_gross: number
+          p_joined: string
+          p_net: number
+          p_notes: string
+          p_number: number
+          p_received: number
+          p_reference: string
+          p_scheduled: string
+          p_workspace: string
+        }
+        Returns: undefined
+      }
+      withdrawal_anniversary: {
+        Args: { p_joined: string; p_number: number }
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never

@@ -36,3 +36,8 @@ use the editor.
 - Dashboard and VPS pages are public and use fictional example records stored only in the current browser; they never call the private saved-record server functions. `/`, legacy `/auth`, and `/unlock` redirect to `/dashboard`. The retained private server functions still require the server-verified shared-password session and fixed workspace owner, preserving RLS for direct API access.
 
 - VPS payer is stored on each payment as nullable `who_paid`; new payments validate Client/Admin, while legacy nulls show Not recorded to avoid inventing a payer.
+
+- Withdrawal Management uses `withdrawals.ts` for joining-date-anchored monthly anniversaries, actual-net-profit splits and statuses; keep independent client schedules and immutable completed history.
+- Example withdrawals persist in Cloud `withdrawal_records`, scoped by a server-minted encrypted browser workspace cookie; public handlers never use private client owners or accept workspace identity from input. Example client_id links to browser example clients rather than the private clients table.
+- Withdrawal completion uses one service-role-only SECURITY INVOKER RPC with a per-workspace/client transaction lock and unique sequence number; complete the current record and create the next anniversary atomically. Never grant direct public access to the example withdrawal table or RPC.
+- Withdrawal filters/search live in URL state, and client mutations invalidate withdrawal queries so deleted or changed example clients cannot leave stale visible schedules.

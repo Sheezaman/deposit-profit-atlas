@@ -105,14 +105,14 @@ function Index() {
     mutationFn: async (c: Client) => {
       return saveClient({ data: { id: c.id || null, client: toRow(c) } });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); setEditing(null); toast.success("Example client saved in this browser"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); qc.invalidateQueries({ queryKey: ["withdrawals"] }); setEditing(null); toast.success("Example client saved in this browser"); },
     onError: () => toast.error("Couldn't save the example client"),
   });
   const delMut = useMutation({
     mutationFn: async (id: string) => {
       return deleteClient({ data: { id } });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); qc.invalidateQueries({ queryKey: ["withdrawals"] }); },
     onError: () => toast.error("Couldn't delete the example client"),
   });
   const [query, setQuery] = useState("");
@@ -173,6 +173,7 @@ function Index() {
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm"><Link to="/vps-management">VPS Management</Link></Button>
+            <Button asChild variant="secondary" size="sm"><Link to="/withdrawal-management">Withdrawal Management</Link></Button>
             <ThemeToggle />
           </div>
         </div>

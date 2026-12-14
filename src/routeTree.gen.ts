@@ -14,6 +14,8 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as UnlockRouteImport } from './routes/unlock'
 import { Route as VpsManagementRouteImport } from './routes/vps-management'
+import { Route as WithdrawalManagementRouteImport } from './routes/withdrawal-management'
+import { Route as WithdrawalHistoryClientIdRouteImport } from './routes/withdrawal-history.$clientId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,17 @@ const VpsManagementRoute = VpsManagementRouteImport.update({
   path: '/vps-management',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WithdrawalManagementRoute = WithdrawalManagementRouteImport.update({
+  id: '/withdrawal-management',
+  path: '/withdrawal-management',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WithdrawalHistoryClientIdRoute =
+  WithdrawalHistoryClientIdRouteImport.update({
+    id: '/withdrawal-history/$clientId',
+    path: '/withdrawal-history/$clientId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +60,8 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
+  '/withdrawal-management': typeof WithdrawalManagementRoute
+  '/withdrawal-history/$clientId': typeof WithdrawalHistoryClientIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +69,8 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
+  '/withdrawal-management': typeof WithdrawalManagementRoute
+  '/withdrawal-history/$clientId': typeof WithdrawalHistoryClientIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +79,37 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/unlock': typeof UnlockRoute
   '/vps-management': typeof VpsManagementRoute
+  '/withdrawal-management': typeof WithdrawalManagementRoute
+  '/withdrawal-history/$clientId': typeof WithdrawalHistoryClientIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/unlock'
+    | '/vps-management'
+    | '/withdrawal-management'
+    | '/withdrawal-history/$clientId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
-  id: '__root__' | '/' | '/auth' | '/dashboard' | '/unlock' | '/vps-management'
+  to:
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/unlock'
+    | '/vps-management'
+    | '/withdrawal-management'
+    | '/withdrawal-history/$clientId'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/dashboard'
+    | '/unlock'
+    | '/vps-management'
+    | '/withdrawal-management'
+    | '/withdrawal-history/$clientId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +118,8 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   UnlockRoute: typeof UnlockRoute
   VpsManagementRoute: typeof VpsManagementRoute
+  WithdrawalManagementRoute: typeof WithdrawalManagementRoute
+  WithdrawalHistoryClientIdRoute: typeof WithdrawalHistoryClientIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +159,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VpsManagementRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/withdrawal-management': {
+      id: '/withdrawal-management'
+      path: '/withdrawal-management'
+      fullPath: '/withdrawal-management'
+      preLoaderRoute: typeof WithdrawalManagementRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/withdrawal-history/$clientId': {
+      id: '/withdrawal-history/$clientId'
+      path: '/withdrawal-history/$clientId'
+      fullPath: '/withdrawal-history/$clientId'
+      preLoaderRoute: typeof WithdrawalHistoryClientIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +182,8 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   UnlockRoute: UnlockRoute,
   VpsManagementRoute: VpsManagementRoute,
+  WithdrawalManagementRoute: WithdrawalManagementRoute,
+  WithdrawalHistoryClientIdRoute: WithdrawalHistoryClientIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

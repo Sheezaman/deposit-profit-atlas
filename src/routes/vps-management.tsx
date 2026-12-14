@@ -66,7 +66,7 @@ function VpsManagement() {
       <header className="px-4 pb-20 pt-8 sm:px-8" style={{ background: "var(--hero)" }}>
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 sm:flex-row">
           <div><h1 className="flex items-center gap-3 text-2xl font-bold sm:text-4xl"><Server className="shrink-0 text-primary" />VPS Management</h1><p className="mt-2 text-sm text-muted-foreground">VPS & Payments · SynthicatorX Algo</p></div>
-          <div className="flex flex-wrap gap-2"><ThemeToggle /><Button asChild variant="secondary" size="sm"><Link to="/dashboard"><ArrowLeft />Dashboard</Link></Button></div>
+          <div className="flex flex-wrap gap-2"><ThemeToggle /><Button asChild variant="secondary" size="sm"><Link to="/withdrawal-management">Withdrawal Management</Link></Button><Button asChild variant="secondary" size="sm"><Link to="/dashboard"><ArrowLeft />Dashboard</Link></Button></div>
         </div>
       </header>
       <main className="mx-auto -mt-14 max-w-7xl px-4 pb-12 sm:px-8">
