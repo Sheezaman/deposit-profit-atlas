@@ -2,7 +2,7 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { ArrowLeft, CheckCircle2, CalendarClock, Clock, Users, Wallet, Search, ArrowDownToLine } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CalendarClock, Clock, Users, Wallet, Search, ArrowDownToLine, Building2 } from "lucide-react";
 import { withdrawalOptions } from "@/lib/withdrawal-query";
 import { pendingWithdrawal, withdrawalAnniversary, withdrawalFilters, withdrawalNumber, withdrawalStatistics, withdrawalStatus, type WithdrawalClient, type WithdrawalRecord } from "@/lib/withdrawals";
 import { WithdrawalCompletion } from "@/components/withdrawal-completion";
@@ -47,7 +47,11 @@ function WithdrawalManagement() {
     { label: "Upcoming Withdrawals", value: today ? String(stats.upcoming) : "—", icon: Clock },
     { label: "Overdue Withdrawals", value: today ? String(stats.overdue) : "—", icon: CalendarClock },
     { label: "Completed Withdrawals", value: String(stats.completed), icon: CheckCircle2 },
-    { label: "Total Company Profit Share Received", value: withdrawalMoney(stats.received), icon: Wallet },
+  ];
+  const profitCards = [
+    { label: "Total Profit Withdrawn", value: stats.netWithdrawn, icon: Wallet, description: "Total net profit settled across all completed withdrawals, before the split.", company: false },
+    { label: "Total Company Profit Share Received", value: stats.received, icon: Building2, description: "Your company's profit share actually received, as recorded at completion.", company: true },
+    { label: "Total Client Profit Share Paid", value: stats.clientPaid, icon: Users, description: "Total client profit share recorded across completed withdrawals.", company: false },
   ];
   const rows = clients.flatMap((client) => {
     const current = pendingWithdrawal(client, records);
@@ -69,6 +73,13 @@ function WithdrawalManagement() {
       <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Public example workspace.</span> Example withdrawals save in Lovable Cloud for this browser only. Keep this browser's cookies to retain access; real saved clients are not used.</p>
       <section aria-label="Withdrawal statistics" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {cards.map(({ label, value, icon: Icon }) => <div key={label} className="rounded-xl border bg-card p-4 shadow-sm"><Icon className="h-5 w-5 text-primary" /><p className="mt-3 text-xs text-muted-foreground">{label}</p><p className="mt-1 break-words text-xl font-bold">{value}</p></div>)}
+      </section>
+      <section aria-label="Withdrawal profit totals" className="grid gap-4 lg:grid-cols-3">
+        {profitCards.map(({ label, value, icon: Icon, description, company }) => <article key={label} aria-label={label} className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
+          <h2 className="flex items-start gap-3 text-lg font-semibold"><Icon aria-hidden="true" className={`mt-0.5 h-6 w-6 shrink-0 ${company ? "text-success" : "text-primary"}`} /><span className="min-w-0">{label}</span></h2>
+          <p className={`mt-4 break-words text-4xl font-bold tracking-tight ${company ? "text-success" : "text-foreground"}`}>{withdrawalMoney(value)}</p>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{description}</p>
+        </article>)}
       </section>
       <section className="rounded-xl border bg-card shadow-sm">
         <div className="space-y-4 border-b p-4 sm:p-5">

@@ -51,11 +51,24 @@ describe("Individual monthly withdrawal rules", () => {
   it("counts actual receipts rather than the calculated company share", () => {
     const done = { ...base(), payment_status: "Completed", company_share: 400, amount_received: 375 };
     const next = { ...base(), withdrawal_number: 2, scheduled_date: "2027-02-01" };
-    expect(withdrawalStatistics([client], [done, next], "2027-01-15")).toEqual({ totalClients: 1, dueThisMonth: 1, upcoming: 1, overdue: 0, completed: 1, received: 375 });
+    expect(withdrawalStatistics([client], [done, next], "2027-01-15")).toEqual({ totalClients: 1, dueThisMonth: 1, upcoming: 1, overdue: 0, completed: 1, received: 375, netWithdrawn: 0, clientPaid: 0 });
   });
   it("keeps other clients independent and excludes deleted clients from totals", () => {
     const other = { ...client, id: "00000000-0000-4000-8000-000000000002", joined: "2026-12-15" };
     const removed = { ...base(), client_id: "removed", payment_status: "Completed", amount_received: 500 };
-    expect(withdrawalStatistics([client, other], [removed], "2027-01-10")).toEqual({ totalClients: 2, dueThisMonth: 2, upcoming: 1, overdue: 1, completed: 0, received: 0 });
+    expect(withdrawalStatistics([client, other], [removed], "2027-01-10")).toEqual({ totalClients: 2, dueThisMonth: 2, upcoming: 1, overdue: 1, completed: 0, received: 0, netWithdrawn: 0, clientPaid: 0 });
+  });
+  it("totals completed net profit before the split, excluding pending and removed clients", () => {
+    const done = { ...base(), payment_status: "Completed", net_profit: 800.01 };
+    const pending = { ...base(), net_profit: 900 };
+    const removed = { ...done, client_id: "removed", net_profit: 500 };
+    expect(withdrawalStatistics([client], [done, pending, removed], "2027-01-15").netWithdrawn).toBe(800.01);
+  });
+  it("totals recorded completed client shares without substituting company receipts", () => {
+    const done = { ...base(), payment_status: "Completed", client_share: 400.01, amount_received: 375 };
+    const second = { ...done, withdrawal_number: 2, client_share: 0.1 };
+    const pending = { ...base(), client_share: 900 };
+    const removed = { ...done, client_id: "removed", client_share: 500 };
+    expect(withdrawalStatistics([client], [done, second, pending, removed], "2027-01-15").clientPaid).toBe(400.11);
   });
 });

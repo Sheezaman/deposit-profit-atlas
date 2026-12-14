@@ -70,5 +70,7 @@ export function withdrawalStatistics(clients: WithdrawalClient[], records: Withd
     overdue: pending.filter((r) => withdrawalStatus(r, today) === "Overdue").length,
     completed: completed.length,
     received: completed.reduce((sum, r) => sum + Number(r.amount_received ?? 0), 0),
+    netWithdrawn: completed.reduce((sum, r) => sum + Math.round(Number(r.net_profit ?? 0) * 100), 0) / 100,
+    clientPaid: completed.reduce((sum, r) => sum + Math.round(Number(r.client_share ?? 0) * 100), 0) / 100,
   };
 }
