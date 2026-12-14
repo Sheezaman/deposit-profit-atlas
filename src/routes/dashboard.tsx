@@ -1,13 +1,10 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { getGateStatus, lockSite } from "@/lib/gate.functions";
-import { getClients, saveClient, deleteClient, getDeposits, getVpsHistory } from "@/lib/dashboard.functions";
+import { getClients, saveClient, deleteClient, getDeposits, getVpsHistory } from "@/lib/public-dashboard";
 import type { Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
-import { LogOut, Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
+import { Pencil, Trash2, Plus, Users, Wallet, UserCheck, CalendarClock, Search, Eye } from "lucide-react";
 import { vpsStatus, localDate } from "@/lib/vps-status";
 import logo from "@/assets/synthicatorx-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
@@ -21,15 +18,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export const Route = createFileRoute("/dashboard")({
   ssr: false,
-  beforeLoad: async () => {
-    if (!(await getGateStatus()).unlocked) throw redirect({ to: "/unlock" });
-  },
   head: () => ({
     meta: [
       { title: "SynthicatorX Algo" },
-      { name: "description", content: "Overview of clients, deposits and VPS dues." },
+      { name: "description", content: "Public example dashboard for clients, deposits and VPS dues." },
       { property: "og:title", content: "SynthicatorX Algo" },
-      { property: "og:description", content: "Overview of clients, deposits and VPS dues." },
+      { property: "og:description", content: "Public example dashboard for clients, deposits and VPS dues." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -102,37 +96,25 @@ function statusVariant(s: string): "default" | "secondary" | "destructive" | "ou
 }
 
 function Index() {
-  const fetchClients = useServerFn(getClients);
-  const saveRecord = useServerFn(saveClient);
-  const deleteRecord = useServerFn(deleteClient);
-  const fetchDeposits = useServerFn(getDeposits);
-  const fetchVpsHistory = useServerFn(getVpsHistory);
-  const lock = useServerFn(lockSite);
   const qc = useQueryClient();
-  const navigate = useNavigate();
   const { data: clients = [], isLoading } = useQuery({
-    queryKey: ["clients", "shared-workspace"],
-    queryFn: async () => (await fetchClients()).map(fromRow),
+    queryKey: ["clients", "public-demo"],
+    queryFn: async () => (await getClients()).map(fromRow),
   });
   const saveMut = useMutation({
     mutationFn: async (c: Client) => {
-      return saveRecord({ data: { id: c.id || null, client: toRow(c) } });
+      return saveClient({ data: { id: c.id || null, client: toRow(c) } });
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); setEditing(null); toast.success("Client saved"); },
-    onError: () => toast.error("Couldn't save the client"),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); setEditing(null); toast.success("Example client saved in this browser"); },
+    onError: () => toast.error("Couldn't save the example client"),
   });
   const delMut = useMutation({
     mutationFn: async (id: string) => {
-      return deleteRecord({ data: { id } });
+      return deleteClient({ data: { id } });
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["clients"] }); qc.invalidateQueries({ queryKey: ["vps-clients"] }); },
-    onError: () => toast.error("Couldn't delete the client"),
+    onError: () => toast.error("Couldn't delete the example client"),
   });
-  const signOut = async () => {
-    await qc.cancelQueries(); qc.clear();
-    await lock();
-    navigate({ to: "/unlock", replace: true });
-  };
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
   const [selectedClient, setViewing] = useState<Client | null>(null);
@@ -140,13 +122,13 @@ function Index() {
   const { data: hasDepositHistory = false } = useQuery({
     queryKey: ["deposits-exist", editing?.id], enabled: !!editing?.id,
     queryFn: async () => {
-      return (await fetchDeposits({ data: { clientId: editing?.id ?? "" } })).length > 0;
+      return (await getDeposits({ data: { clientId: editing?.id ?? "" } })).length > 0;
     },
   });
   const { data: hasVpsHistory = false } = useQuery({
     queryKey: ["vps-history-exists", editing?.id], enabled: !!editing?.id,
     queryFn: async () => {
-      return (await fetchVpsHistory({ data: { clientId: editing?.id ?? "" } })).length > 0;
+      return (await getVpsHistory({ data: { clientId: editing?.id ?? "" } })).length > 0;
     },
   });
   const vps = viewing ? vpsStatus(viewing.lastPayment, viewing.nextVps, localDate(new Date())) : "Pending";
@@ -192,11 +174,11 @@ function Index() {
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button asChild variant="secondary" size="sm"><Link to="/vps-management">VPS Management</Link></Button>
             <ThemeToggle />
-            <Button variant="secondary" size="sm" onClick={signOut}><LogOut className="h-4 w-4" />Lock Dashboard</Button>
           </div>
         </div>
       </header>
       <main className="mx-auto -mt-14 max-w-7xl space-y-6 px-4 pb-12 sm:px-8">
+        <p className="rounded-xl border bg-card p-3 text-sm text-muted-foreground shadow-sm"><span className="font-semibold text-foreground">Public example workspace.</span> Fictional records only; additions and edits stay in this browser.</p>
         <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {cards.map(({ label, value, icon: Icon }) => (
             <div key={label} className="rounded-xl border bg-card p-4 shadow-sm">

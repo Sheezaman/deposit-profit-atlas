@@ -1,4 +1,4 @@
 # Current work
-- Shared-password access complete: no account sign-up, existing clients and their deposit/VPS histories are available after unlocking.
-- Verified incorrect password rejection, client creation, deposit saving, both VPS payer choices, reload persistence, VPS navigation and locking again; temporary test client and history removed.
-- Password/session tests and the latest app checks pass.
+- Complete: dashboard and VPS Management open directly with no lock screen or account step.
+- Complete: the public workspace uses fictional browser-local records; real saved contact and payment records remain private.
+- Complete: direct access, client creation, deposit totals, VPS payer/history, reload persistence, cleanup, 31 tests and mobile visuals verified.

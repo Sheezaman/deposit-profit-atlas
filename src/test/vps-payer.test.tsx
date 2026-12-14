@@ -4,8 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { VpsHistory } from "@/components/client-history";
 
 const { insert } = vi.hoisted(() => ({ insert: vi.fn(async (_entry: unknown) => ({ ok: true })) }));
-vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@/lib/dashboard.functions", () => ({
+vi.mock("@/lib/public-dashboard", () => ({
   getVpsHistory: async () => [],
   addVpsPayment: insert,
   getDeposits: async () => [],

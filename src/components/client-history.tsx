@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
-import { getDeposits, getVpsHistory, addDeposit, addVpsPayment, removeHistory } from "@/lib/dashboard.functions";
+import { getDeposits, getVpsHistory, addDeposit, addVpsPayment, removeHistory } from "@/lib/public-dashboard";
 import { depositTotals, nextCoverage, vpsSummary, type DepositKind, vpsPayer } from "@/lib/history";
 import { localDate, vpsStatus } from "@/lib/vps-status";
 import { Button } from "@/components/ui/button";
@@ -28,14 +27,11 @@ function useRefresh(clientId: string) {
 export type DepositClient = { id: string; joined: string | null; initialDeposit: number; additionalDeposit: number };
 
 export function DepositHistory({ client }: { client: DepositClient }) {
-  const fetchHistory = useServerFn(getDeposits);
-  const saveDeposit = useServerFn(addDeposit);
-  const deleteEntry = useServerFn(removeHistory);
   const refresh = useRefresh(client.id);
   const { data: rows = [], isLoading, isError } = useQuery({
     queryKey: ["deposits", client.id],
     queryFn: async () => {
-      const data = await fetchHistory({ data: { clientId: client.id } });
+      const data = await getDeposits({ data: { clientId: client.id } });
       return data.map((d) => ({ ...d, amount: Number(d.amount), kind: d.kind as DepositKind }));
     },
   });
@@ -45,14 +41,14 @@ export function DepositHistory({ client }: { client: DepositClient }) {
 
   const add = useMutation({
     mutationFn: async () => {
-      return saveDeposit({ data: { client_id: client.id, deposit_date: form.date, amount: Number(form.amount), kind } });
+      return addDeposit({ data: { client_id: client.id, deposit_date: form.date, amount: Number(form.amount), kind } });
     },
     onSuccess: () => { refresh(); setForm({ date: today, amount: "", kind: "" }); toast.success("Deposit added"); },
     onError: () => toast.error("Couldn't add the deposit"),
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      return deleteEntry({ data: { id, table: "deposits" } });
+      return removeHistory({ data: { id, table: "deposits" } });
 
     },
     onSuccess: () => { refresh(); toast.success("Deposit removed"); },
@@ -101,14 +97,11 @@ export function DepositHistory({ client }: { client: DepositClient }) {
 export type VpsClient = { id: string; name: string; vpsCharge: number; lastPayment: string | null; nextVps: string | null };
 
 export function VpsHistory({ client }: { client: VpsClient }) {
-  const fetchHistory = useServerFn(getVpsHistory);
-  const savePayment = useServerFn(addVpsPayment);
-  const deleteEntry = useServerFn(removeHistory);
   const refresh = useRefresh(client.id);
   const { data: rows = [], isLoading, isError } = useQuery({
     queryKey: ["vps-payments", client.id],
     queryFn: async () => {
-      const data = await fetchHistory({ data: { clientId: client.id } });
+      const data = await getVpsHistory({ data: { clientId: client.id } });
       return data.map((p) => ({ ...p, amount: Number(p.amount) }));
     },
   });
@@ -119,7 +112,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
     mutationFn: async () => {
       const cov = nextCoverage(rows, rows.length ? null : client.nextVps, form.paidOn);
       const entry = { who_paid: vpsPayer.parse(form.whoPaid), client_id: client.id, paid_on: form.paidOn, amount: Number(form.amount || client.vpsCharge), coverage_start: cov.start, coverage_end: cov.end };
-      return savePayment({ data: entry });
+      return addVpsPayment({ data: entry });
 
     },
     onSuccess: () => { refresh(); setForm({ paidOn: today, amount: "", whoPaid: "" }); toast.success("VPS payment added"); },
@@ -127,7 +120,7 @@ export function VpsHistory({ client }: { client: VpsClient }) {
   });
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      return deleteEntry({ data: { id, table: "vps_payments" } });
+      return removeHistory({ data: { id, table: "vps_payments" } });
 
     },
     onSuccess: () => { refresh(); toast.success("VPS payment removed"); },

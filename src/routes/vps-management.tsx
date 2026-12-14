@@ -1,11 +1,9 @@
-import { createFileRoute, Link, useRouter, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Server, ArrowLeft, Pencil } from "lucide-react";
-import { getGateStatus } from "@/lib/gate.functions";
 import { toast } from "sonner";
-import { getVpsClients, updateVpsPayment } from "@/lib/vps.functions";
+import { getVpsClients, updateVpsPayment } from "@/lib/public-dashboard";
 import { VpsHistory } from "@/components/client-history";
 import { localDate, vpsStatus } from "@/lib/vps-status";
 import { Button } from "@/components/ui/button";
@@ -16,13 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-const vpsOptions = () => queryOptions({ queryKey: ["vps-clients", "shared-workspace"], queryFn: () => getVpsClients() });
+const vpsOptions = () => queryOptions({ queryKey: ["vps-clients", "public-demo"], queryFn: () => getVpsClients() });
 
 export const Route = createFileRoute("/vps-management")({
   ssr: false,
-  beforeLoad: async () => {
-    if (!(await getGateStatus()).unlocked) throw redirect({ to: "/unlock" });
-  },
   loader: ({ context }) => context.queryClient.ensureQueryData(vpsOptions()),
   pendingComponent: () => <div className="p-8 text-muted-foreground">Loading VPS details…</div>,
   errorComponent: ({ reset }) => {
@@ -32,9 +27,9 @@ export const Route = createFileRoute("/vps-management")({
   notFoundComponent: () => <div className="p-8">VPS details not found.</div>,
   head: () => ({ meta: [
     { title: "VPS Management — SynthicatorX Algo" },
-    { name: "description", content: "Manage client VPS fees, payment dates and status." },
+    { name: "description", content: "Explore example client VPS fees, payment dates and status." },
     { property: "og:title", content: "VPS Management — SynthicatorX Algo" },
-    { property: "og:description", content: "Manage client VPS fees, payment dates and status." },
+    { property: "og:description", content: "Explore example client VPS fees, payment dates and status." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -48,7 +43,6 @@ const dateLabel = (value: string | null) => value ? new Date(value + "T00:00:00"
 function VpsManagement() {
   const { data: clients } = useSuspenseQuery(vpsOptions());
   const qc = useQueryClient();
-  const savePayment = useServerFn(updateVpsPayment);
   const [editing, setEditing] = useState<PaymentEdit | null>(null);
   const [today, setToday] = useState("");
   useEffect(() => {
@@ -58,7 +52,7 @@ function VpsManagement() {
     return () => window.clearInterval(timer);
   }, []);
   const save = useMutation({
-    mutationFn: savePayment,
+    mutationFn: updateVpsPayment,
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["vps-clients"] });
       qc.invalidateQueries({ queryKey: ["clients"] });
@@ -77,7 +71,7 @@ function VpsManagement() {
       </header>
       <main className="mx-auto -mt-14 max-w-7xl px-4 pb-12 sm:px-8">
         <section className="rounded-xl border bg-card shadow-sm">
-          <div className="border-b p-5"><h2 className="text-lg font-semibold">VPS & Payments</h2><p className="mt-1 text-sm text-muted-foreground">Select a client to see their VPS payment history, add a payment, or update their monthly fee.</p></div>
+          <div className="border-b p-5"><h2 className="text-lg font-semibold">VPS & Payments</h2><p className="mt-1 text-sm text-muted-foreground">Public example records. Select a client to see their VPS payment history, add a payment, or update their monthly fee. Changes stay in this browser.</p></div>
           <Table>
             <TableHeader><TableRow>{["Client", "Monthly Fee", "Last Paid", "Next Due", "Status"].map((label) => <TableHead key={label} className="whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader>
             <TableBody>
